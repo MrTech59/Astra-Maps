@@ -41,11 +41,11 @@ class TurnInstructionTest {
     fun `every command's code matches its VoiceHint counterpart by name`() {
         val codes = voiceHintCodes()
         for (command in TurnCommand.entries) {
+            val name = command.name.replace("_", "")
             val expected = codes[command.name]
+            assertNotNull("no VoiceHint.$name constant for TurnCommand.${command.name}", expected)
             assertEquals(
-                "TurnCommand.${command.name} code ${command.code} disagrees with VoiceHint.${
-                    command.name.replace("_", "")
-                } code $expected",
+                "TurnCommand.${command.name} code ${command.code} disagrees with VoiceHint.$name code $expected",
                 expected,
                 command.code,
             )
