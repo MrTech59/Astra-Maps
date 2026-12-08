@@ -124,15 +124,28 @@ scan-and-validate pattern as `PackLocator`. The planned
 
 ---
 
-## Phase 5 — Navigation and voice guidance
+## Phase 5 — Navigation and voice guidance ✅
 
 | Exit criterion | Status |
 |---|---|
-| Foreground service with `foregroundServiceType="location"` | ⬜ |
-| Turn-by-turn guidance follows the route geometry | ⬜ |
-| All 18 `VoiceHint` codes spoken (C, TL, TSLL, TSHL, TR, TSLR, TSHR, KL, KR, TLU, TRU, OFFR, RNDB, RNLB, TU, BL, EL, ER) | ⬜ |
-| Reroute on leaving the corridor, entirely offline | ⬜ |
-| No `ACCESS_BACKGROUND_LOCATION` in the merged manifest | ⬜ |
+| Foreground service with `foregroundServiceType="location"` | ✅ (`NavigationService`, started via `ServiceCompat.startForeground` with `FOREGROUND_SERVICE_TYPE_LOCATION` on Q+; no background-location permission) |
+| Turn-by-turn guidance follows the route geometry | ✅ (`NavigationEngineTest` pins monotonic progress, the 60 m announcement window, corridor measurement and the phrasing against a synthetic 1 km route with one left turn) |
+| All 18 `VoiceHint` codes spoken (C, TL, TSLL, TSHL, TR, TSLR, TSHR, KL, KR, TLU, TRU, OFFR, RNDB, RNLB, TU, BL, EL, ER) | ✅ (`TurnInstructionTest` reads the real package-private constants reflectively, maps each to a speakable `TurnCommand` by code, and pins END=100 as unmapped; the extractor's field access is verified against the same constants) |
+| Reroute on leaving the corridor, entirely offline | ✅ (`RouteRerouteTest` rides the Berlin→Potsdam route to its midpoint on the API 35 emulator in airplane mode, deviates 0.002° north (~200 m), asserts the engine flags the corridor breach, then recalculates from the deviation point to the original destination — a second real BRouter run) |
+| No `ACCESS_BACKGROUND_LOCATION` in the merged manifest | ✅ (CI dumps the debug APK's merged permissions with `apkanalyzer manifest permissions` and fails if background location appears) |
+
+**Two facts the first runs established:**
+
+* **VoiceHint's constants are abbreviated.** BRouter names them `C`, `TL`,
+  `TSLL`, … (with `END = 100`), not the verbose names — so the code-based
+  mapping in `TurnCommand` is checked against the real constants via an
+  explicit name table, and any renumbering on a re-sync fails loudly.
+* **Location delivery below API 30.** The executor overload of
+  `LocationManager.requestLocationUpdates` needs API 30; the app's minSdk is
+  26. `NavigationService` therefore runs fixes through a dedicated
+  `HandlerThread` looper — the same single-threaded, off-main-thread
+  guarantees (BRouter reroutes can block for seconds without ANR risk) on
+  every supported API level.
 
 ---
 
