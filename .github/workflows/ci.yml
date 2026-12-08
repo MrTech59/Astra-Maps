@@ -121,7 +121,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: fixtures/routing
-          key: astra-routing-e10n50-v1
+          key: astra-routing-e10n50-v2
 
       - name: Download routing fixture
         if: steps.routing-fixture.outputs.cache-hit != 'true'

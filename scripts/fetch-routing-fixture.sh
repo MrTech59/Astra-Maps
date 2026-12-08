@@ -19,34 +19,40 @@ set -euo pipefail
 
 DEST="${1:-fixtures/routing}"
 SEGMENTS_BASE="https://brouter.de/brouter/segments4"
-PROFILE_URL="https://raw.githubusercontent.com/abrensch/brouter-profiles/main/trekking/trekking.brf"
+# lookups.dat is NOT served from segments4 — it ships with the profiles, in
+# the upstream repo's misc/profiles2. Pin to the v1.7.10 tag, the same
+# version as the vendored runtime: its lookup table is version 11 / minor 2,
+# exactly what PHASES.md records for the first pack, and its trekking.brf is
+# written against that table. Mixing a current lookup table with an older
+# cell would be refused at cell-open time.
+UPSTREAM="https://raw.githubusercontent.com/abrensch/brouter/v1.7.10/misc/profiles2"
+
+check_fixture() {
+    [ "$(stat -c %s "$DEST/segments/E10_N50.rd5" 2>/dev/null || echo 0)" -ge 100000000 ] || return 1
+    grep -q '^---lookupversion:' "$DEST/profiles/lookups.dat" 2>/dev/null || return 1
+    grep -q -- '---context' "$DEST/profiles/trekking.brf" 2>/dev/null || return 1
+}
 
 mkdir -p "$DEST/segments" "$DEST/profiles"
+
+if check_fixture; then
+    echo "Routing fixture already present and complete in $DEST"
+    exit 0
+fi
 
 echo "Downloading E10_N50.rd5 (119 MB, this is the slow part)..."
 curl -fSL --retry 3 -o "$DEST/segments/E10_N50.rd5" "$SEGMENTS_BASE/E10_N50.rd5"
 
 echo "Downloading lookups.dat..."
-curl -fSL --retry 3 -o "$DEST/profiles/lookups.dat" "$SEGMENTS_BASE/lookups.dat"
+curl -fSL --retry 3 -o "$DEST/profiles/lookups.dat" "$UPSTREAM/lookups.dat"
 
 echo "Downloading trekking.brf..."
-curl -fSL --retry 3 -o "$DEST/profiles/trekking.brf" "$PROFILE_URL"
+curl -fSL --retry 3 -o "$DEST/profiles/trekking.brf" "$UPSTREAM/trekking.brf"
 
 # Sanity checks: a truncated or HTML-error-page download must fail here, on
 # the host, not as a confusing failure inside the emulator.
-SIZE="$(stat -c %s "$DEST/segments/E10_N50.rd5")"
-if [ "$SIZE" -lt 100000000 ]; then
-    echo "::error title=routing fixture::E10_N50.rd5 is only $SIZE bytes; expected ~119 MB"
-    exit 1
-fi
-
-if ! grep -q '^---lookupversion:' "$DEST/profiles/lookups.dat"; then
-    echo "::error title=routing fixture::lookups.dat does not start with a lookupversion tag"
-    exit 1
-fi
-
-if ! grep -q '---context' "$DEST/profiles/trekking.brf"; then
-    echo "::error title=routing fixture::trekking.brf does not look like a BRouter profile"
+if ! check_fixture; then
+    echo "::error title=routing fixture::downloaded fixture failed validation in $DEST"
     exit 1
 fi
 
