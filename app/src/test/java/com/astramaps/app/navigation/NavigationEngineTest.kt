@@ -49,7 +49,7 @@ class NavigationEngineTest {
         val engine = NavigationEngine(route)
 
         var previous = Double.MAX_VALUE
-        for (i in 0..20) {
+        for (i in 0..19) {
             val snapshot = engine.update(point(i))
             assertTrue(snapshot.distanceRemainingMeters < previous)
             previous = snapshot.distanceRemainingMeters

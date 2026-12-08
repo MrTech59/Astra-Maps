@@ -85,7 +85,7 @@ class NavigationEngine(
         var bestDistance = Double.MAX_VALUE
         for (i in segmentIndex..windowEnd) {
             val d = distanceToSegment(location, route.points[i], route.points[i + 1])
-            if (d < bestDistance) {
+            if (d <= bestDistance) {
                 bestDistance = d
                 bestIndex = i
             }

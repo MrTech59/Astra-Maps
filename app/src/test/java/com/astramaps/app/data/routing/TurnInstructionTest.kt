@@ -42,11 +42,12 @@ class TurnInstructionTest {
     fun `every command's code matches its VoiceHint counterpart by name`() {
         val codes = voiceHintCodes()
         for (command in TurnCommand.entries) {
-            val name = command.name.replace("_", "")
-            val expected = codes[command.name]
-            assertNotNull("no VoiceHint.$name constant for TurnCommand.${command.name}", expected)
+            val hintName = voiceHintNames[command.name]
+            assertNotNull("no VoiceHint mapping declared for TurnCommand.${command.name}", hintName)
+            val expected = codes[hintName!!]
+            assertNotNull("no VoiceHint.$hintName constant for TurnCommand.${command.name}", expected)
             assertEquals(
-                "TurnCommand.${command.name} code ${command.code} disagrees with VoiceHint.$name code $expected",
+                "TurnCommand.${command.name} code ${command.code} disagrees with VoiceHint.$hintName code $expected",
                 expected,
                 command.code,
             )
@@ -136,4 +137,26 @@ class TurnInstructionTest {
                 field.isAccessible = true
                 field.name to field.getInt(null)
             }
+
+    private val voiceHintNames =
+        mapOf(
+            "CONTINUE" to "C",
+            "TURN_LEFT" to "TL",
+            "TURN_SLIGHTLY_LEFT" to "TSLL",
+            "TURN_SHARPLY_LEFT" to "TSHL",
+            "TURN_RIGHT" to "TR",
+            "TURN_SLIGHTLY_RIGHT" to "TSLR",
+            "TURN_SHARPLY_RIGHT" to "TSHR",
+            "KEEP_LEFT" to "KL",
+            "KEEP_RIGHT" to "KR",
+            "U_TURN_LEFT" to "TLU",
+            "U_TURN_RIGHT" to "TRU",
+            "OFF_ROUTE" to "OFFR",
+            "ROUNDABOUT" to "RNDB",
+            "ROUNDABOUT_LEFT" to "RNLB",
+            "U_TURN" to "TU",
+            "BEELINE" to "BL",
+            "EXIT_LEFT" to "EL",
+            "EXIT_RIGHT" to "ER",
+        )
 }
