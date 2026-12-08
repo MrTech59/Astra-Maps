@@ -4,8 +4,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.Manifest
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationListener
@@ -134,6 +136,11 @@ class NavigationService : Service(), LocationListener {
     }
 
     private fun requestLocationUpdates() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            stopSelf()
+            return
+        }
+
         val manager = getSystemService(LocationManager::class.java)
         manager.requestLocationUpdates(
             LocationManager.GPS_PROVIDER,
