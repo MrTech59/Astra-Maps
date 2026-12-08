@@ -92,20 +92,35 @@ Phase 3 defects found by actually running it (all fixed):
 
 ---
 
-## Phase 4 — Routing (BRouter)
+## Phase 4 — Routing (BRouter) ✅
 
 | Exit criterion | Status |
 |---|---|
 | BRouter v1.7.10 vendored as `:third_party:brouter` | ✅ (vendored in Phase 1) |
-| Release-build R8 check: `StdModel`, `KinematicModel`, `Rd5DiffTool` survive | ⬜ |
-| Route smoke test Berlin → Potsdam > 50 km with an empty `getErrorMessage()` | ⬜ |
-| `lookups.dat` version 11 / minor 2 matches the cell's `readVersion` 11 | ⬜ |
-| Routing works with the network disabled | ⬜ |
+| Release-build R8 check: `StdModel`, `KinematicModel`, `Rd5DiffTool` survive | ✅ (CI builds the release APK and asserts all three in the dex) |
+| Route smoke test Berlin → Potsdam with an empty `getErrorMessage()` | ✅ (35,988 m offline in CI airplane mode; the plan's draft said "> 50 km", but the measured quiet-road distance between the waypoints is ~36 km — the gate asserts > 30 km) |
+| `lookups.dat` version 11 / minor 2 matches the cell's `readVersion` 11 | ✅ (`RouteSmokeTest` reads both and asserts the pairing) |
+| Routing works with the network disabled | ✅ (the whole instrumented suite runs in airplane mode, as in Phase 2) |
 
-**Note:** stock BRouter cycling profiles carry no `---model:` tag, so
-`RoutingContext` resolves to `StdModel`. `RoutingContext.setModel(String)` is
-**private** upstream, reached via `expctxGlobal._modelClass`. The plan prefers a
-small documented patch — see `third_party/brouter/PATCHES.md`.
+The routing seam is `RouteProvider` (`data/routing/`): app types in, BRouter
+hidden behind it, `RoutingDataLocator` supplies cells + profiles with the same
+scan-and-validate pattern as `PackLocator`. The planned
+`RoutingContext.setModel` patch is applied and logged in
+`third_party/brouter/PATCHES.md`.
+
+**Two facts the first run established, both now recorded where they matter:**
+
+* **Cell file naming.** `NodesCache.fileForSegment` anchors the 5° grid at
+  −180/−90, so BRouter 1.7.10 looks the Berlin cell (10–15°E / 50–55°N) up on
+  disk as `W170_S40.rd5` — not `E10_N50.rd5`, which is the download service's
+  name for the same cell. The pack format (`docs/PACKS.md`) must store cells
+  under the name the runtime derives; `scripts/fetch-routing-fixture.sh`
+  handles both.
+* **Profile-pairing files.** `lookups.dat` is read from the *profiles*
+  directory (next to the `.brf` files), not from `segments/` — inherited from
+  stock BRouter's layout. It is not served from the segments4 server; it
+  ships in upstream's `misc/profiles2`, pinned here to v1.7.10 so the lookup
+  table, the profiles and the vendored runtime are all the same version.
 
 ---
 

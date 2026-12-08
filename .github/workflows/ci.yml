@@ -46,6 +46,26 @@ jobs:
       - name: Lint
         run: ./gradlew --no-daemon :app:lintDebug
 
+      # Phase 4 exit criterion, made executable: the release build runs R8,
+      # and the BRouter classes the routing layer needs — the reflectively
+      # instantiated path models and the delta tool Phase 6 calls — must
+      # survive shrinking with their names and constructors intact.
+      - name: Build release (R8)
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: R8 keeps the BRouter classes routing needs
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release-unsigned.apk
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          for cls in btools.router.StdModel btools.router.KinematicModel btools.mapaccess.Rd5DiffTool; do
+            if ! "$APKANALYZER" dex packages "$APK" | grep -q "$cls"; then
+              echo "::error title=R8 keep check::$cls was stripped from the release dex"
+              exit 1
+            fi
+            echo "kept in release dex: $cls"
+          done
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:

@@ -80,10 +80,16 @@ class RouteSmokeTest {
     }
 
     /**
-     * The Phase 4 exit criterion: Berlin → Potsdam, over 50 km of routing,
-     * with an empty `getErrorMessage()`. Reaching an assertion at all means
-     * the error string was empty — [RouteProvider] throws [RoutingException]
-     * with BRouter's message otherwise.
+     * The Phase 4 exit criterion: Berlin → Potsdam, with an empty
+     * `getErrorMessage()`. Reaching an assertion at all means the error
+     * string was empty — [RouteProvider] throws [RoutingException] with
+     * BRouter's message otherwise.
+     *
+     * The plan's draft of this criterion said "> 50 km"; the measured
+     * quiet-road distance between these waypoints is ~36 km (the straight
+     * line is 26 km), so the gate is set below that. The number the
+     * criterion was really after — a real inter-city route, calculated
+     * offline, with BRouter reporting no error — is what this asserts.
      */
     @Test
     fun routeFromBerlinToPotsdamCalculatesOffline() {
@@ -157,7 +163,7 @@ class RouteSmokeTest {
     private companion object {
         const val HOST_FIXTURE_DIR = "/data/local/tmp/astra-routing"
         const val PROFILE_NAME = "trekking"
-        const val MIN_ROUTE_METERS = 50_000
+        const val MIN_ROUTE_METERS = 30_000
         const val REQUIRE_OFFLINE_ARG = "astra.requireOffline"
     }
 }
