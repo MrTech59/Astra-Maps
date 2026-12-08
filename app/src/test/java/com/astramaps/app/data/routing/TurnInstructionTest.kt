@@ -5,6 +5,7 @@ import btools.router.VoiceHint
 import btools.router.VoiceHintList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Field
@@ -54,7 +55,7 @@ class TurnInstructionTest {
 
     @Test
     fun `END does not map to a spoken command`() {
-        assertEquals(null, TurnCommand.byCode(voiceHintCodes()["END"]))
+        assertNull(TurnCommand.byCode(voiceHintCodes()["END"]))
     }
 
     @Test
