@@ -16,13 +16,16 @@ import java.io.File
  * The Phase 4 route smoke test: with the device's radios off, a real BRouter
  * graph cell produces a real route.
  *
- * The cell is the one the first pack ships — `E10_N50`, the 5°×5° cell holding
- * Berlin and Potsdam (119.3 MB). It is far too large to be a test asset, so
- * the host puts it in place before the radios go down:
+ * The cell is the one the first pack ships — the 5°×5° cell holding Berlin
+ * and Potsdam (119.3 MB, `E10_N50` in the pack manifest). It is far too large
+ * to be a test asset, so the host puts it in place before the radios go down.
+ * Note the on-device name: BRouter 1.7.10 anchors its 5° grid at −180/−90, so
+ * `NodesCache.fileForSegment` looks this cell up as `W170_S40.rd5` — the
+ * fetch script provides it under that name.
  *
  * ```
  * adb shell mkdir -p /data/local/tmp/astra-routing/segments /data/local/tmp/astra-routing/profiles
- * adb push E10_N50.rd5 /data/local/tmp/astra-routing/segments/
+ * adb push W170_S40.rd5 /data/local/tmp/astra-routing/segments/
  * adb push lookups.dat trekking.brf /data/local/tmp/astra-routing/profiles/
  * ```
  *

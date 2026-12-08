@@ -73,7 +73,9 @@ if [ -d "$FIXTURE_DIR/segments" ]; then
     adb_shell rm -rf /data/local/tmp/astra-routing
     "${ADB[@]}" shell mkdir -p /data/local/tmp/astra-routing/segments \
         /data/local/tmp/astra-routing/profiles
-    "${ADB[@]}" push "$FIXTURE_DIR"/segments/E10_N50.rd5 \
+    # The cell is named the way BRouter 1.7.10 derives it at runtime
+    # (W170_S40.rd5 = the 10-15E / 50-55N cell, "E10_N50" in the manifest).
+    "${ADB[@]}" push "$FIXTURE_DIR"/segments/W170_S40.rd5 \
         /data/local/tmp/astra-routing/segments/ >/dev/null
     "${ADB[@]}" push "$FIXTURE_DIR"/profiles/lookups.dat "$FIXTURE_DIR"/profiles/trekking.brf \
         /data/local/tmp/astra-routing/profiles/ >/dev/null

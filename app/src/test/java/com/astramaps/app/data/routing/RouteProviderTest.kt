@@ -129,9 +129,11 @@ class RouteProviderTest {
     }
 
     private fun writeLookups(root: File, version: Int, minorVersion: Int) {
+        // Upstream format: no space after the tag. BExpressionMetaData parses
+        // with Short.parseShort on the raw remainder, so " 11" would throw.
         File(routingData(root).profilesDir, RoutingData.LOOKUPS_FILE).writeText(
-            "---lookupversion: $version\n" +
-                "---minorversion: $minorVersion\n",
+            "---lookupversion:$version\n" +
+                "---minorversion:$minorVersion\n",
         )
     }
 
