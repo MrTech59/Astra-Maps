@@ -28,6 +28,10 @@ import java.io.File
  *
  * @param profileName profile name without the `.brf` extension, resolved
  *   against [RoutingData]'s profiles directory
+ * @param turnInstructions when true (the default), BRouter runs with turn
+ *   instruction mode enabled so the track carries voice hints; the detour
+ *   bookkeeping this costs during routing is what gives the commands their
+ *   cross-traffic awareness.
  * @param modelClass optional fully-qualified `OsmPathModel` class name. Stock
  *   cycling profiles carry no `---model:` tag and resolve to `StdModel`; a
  *   non-null value selects a model programmatically through the
@@ -39,6 +43,7 @@ import java.io.File
 class RouteProvider(
     private val routingData: RoutingData,
     private val profileName: String,
+    private val turnInstructions: Boolean = true,
     private val modelClass: String? = null,
     private val memoryClassMb: Int = DEFAULT_MEMORY_CLASS_MB,
     private val maxRunningTimeMs: Long = DEFAULT_MAX_RUNNING_TIME_MS,
@@ -62,6 +67,10 @@ class RouteProvider(
         val context = RoutingContext().apply {
             localFunction = profileFile.absolutePath
             memoryclass = memoryClassMb
+            // 1 = automatic selection from the coordinate source. Without a
+            // non-zero mode BRouter never builds the detour map and the track
+            // carries no voice hints at all.
+            if (turnInstructions) turnInstructionMode = 1
         }
 
         val waypoints =
@@ -141,6 +150,7 @@ class RouteProvider(
             distanceMeters = distance,
             ascendMeters = ascend,
             durationSeconds = getTotalSeconds(),
+            turnInstructions = extractTurnInstructions(this),
             points =
                 nodes.map { node ->
                     val selev = node.getSElev()

@@ -30,13 +30,16 @@ data class RoutePoint(
  * [points] is ordered from start to destination. [distanceMeters] and
  * [ascendMeters] are BRouter's own accumulated values for the track, and
  * [durationSeconds] is BRouter's kinematics-derived riding time for the
- * selected profile — an estimate, not a schedule.
+ * selected profile — an estimate, not a schedule. [turnInstructions] is
+ * BRouter's voice-hint list in app types; empty when the route was
+ * calculated without turn instructions.
  */
 data class Route(
     val distanceMeters: Int,
     val ascendMeters: Int,
     val durationSeconds: Int,
     val points: List<RoutePoint>,
+    val turnInstructions: List<TurnInstruction> = emptyList(),
 )
 
 /**
