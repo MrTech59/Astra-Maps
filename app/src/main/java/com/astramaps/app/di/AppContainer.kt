@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.astramaps.app.BuildConfig
 import com.astramaps.app.data.local.AstraDatabase
 import com.astramaps.app.data.map.PackLocator
+import com.astramaps.app.data.routing.RoutingDataLocator
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -59,4 +60,12 @@ class AppContainer(context: Context) {
      * before the renderer is pointed at it.
      */
     val packLocator: PackLocator = PackLocator(appContext)
+
+    /**
+     * Finds the routing dataset (graph cells + profiles) route calculation
+     * reads, using the same two-directory scan-and-validate pattern as
+     * [packLocator]. Callers build a [com.astramaps.app.data.routing.RouteProvider]
+     * from the located dataset; Phase 5's navigation service is the first one.
+     */
+    val routingDataLocator: RoutingDataLocator = RoutingDataLocator(appContext)
 }

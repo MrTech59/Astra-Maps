@@ -62,6 +62,25 @@ device_is_offline() {
 
 trap radios_on EXIT
 
+# The Phase 4 route smoke test needs the E10_N50 graph cell on the device, and
+# the push must happen while the connection to the emulator still has a
+# network — once airplane mode is on, nothing can pull the 119 MB across.
+# Optional on a developer host: without fixtures/routing the suite runs with
+# RouteSmokeTest skipped; CI always has the fixture (scripts/fetch-routing-fixture.sh).
+FIXTURE_DIR="fixtures/routing"
+if [ -d "$FIXTURE_DIR/segments" ]; then
+    echo 'Pushing routing fixture...'
+    adb_shell rm -rf /data/local/tmp/astra-routing
+    "${ADB[@]}" shell mkdir -p /data/local/tmp/astra-routing/segments \
+        /data/local/tmp/astra-routing/profiles
+    "${ADB[@]}" push "$FIXTURE_DIR"/segments/E10_N50.rd5 \
+        /data/local/tmp/astra-routing/segments/ >/dev/null
+    "${ADB[@]}" push "$FIXTURE_DIR"/profiles/lookups.dat "$FIXTURE_DIR"/profiles/trekking.brf \
+        /data/local/tmp/astra-routing/profiles/ >/dev/null
+    # adb-push'ed files can land 0600, unreadable by the app's uid.
+    adb_shell chmod -R a+rX /data/local/tmp/astra-routing
+fi
+
 echo 'Disabling radios...'
 radios_off
 

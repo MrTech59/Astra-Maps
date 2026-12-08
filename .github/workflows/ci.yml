@@ -112,6 +112,21 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The Phase 4 route smoke test routes Berlin → Potsdam over the real
+      # E10_N50 graph cell. The cell is 119 MB and uncommitted, so it is
+      # fetched (and cached) here and the offline-gate script pushes it to the
+      # emulator before the radios go down.
+      - name: Restore routing fixture
+        id: routing-fixture
+        uses: actions/cache@v4
+        with:
+          path: fixtures/routing
+          key: astra-routing-e10n50-v1
+
+      - name: Download routing fixture
+        if: steps.routing-fixture.outputs.cache-hit != 'true'
+        run: bash scripts/fetch-routing-fixture.sh
+
       # This is the proof that Android's bundled SQLite has FTS4 and lacks
       # FTS5: the local POI index is built on FTS4 because FTS5 is absent from
       # every Android release so far.
