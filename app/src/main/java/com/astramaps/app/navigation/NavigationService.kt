@@ -82,7 +82,7 @@ class NavigationService : Service(), LocationListener {
         }
 
         val lat = intent?.getDoubleExtra(EXTRA_DESTINATION_LAT, Double.NaN) ?: Double.NaN
-        val lon = intent.getDoubleExtra(EXTRA_DESTINATION_LON, Double.NaN)
+        val lon = intent?.getDoubleExtra(EXTRA_DESTINATION_LON, Double.NaN) ?: Double.NaN
         if (lat.isNaN() || lon.isNaN()) {
             stopSelf()
             return START_NOT_STICKY
@@ -139,8 +139,8 @@ class NavigationService : Service(), LocationListener {
             LocationManager.GPS_PROVIDER,
             LOCATION_INTERVAL_MS,
             LOCATION_MIN_DISTANCE_M,
-            this,
             executor,
+            this,
         )
     }
 

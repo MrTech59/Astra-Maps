@@ -60,14 +60,12 @@ class NavigationEngine(
         val next = nextInstruction()
         val distanceToNext = next?.let { metersToInstruction(it) }
         val announcement =
-            next
-                ?.takeIf {
-                    it !in announced && distanceToNext != null && distanceToNext <= announceDistanceMeters
-                }
-                ?.let { instruction ->
-                    announced.add(instruction)
-                    announcementFor(instruction, distanceToNext)
-                }
+            if (next != null && next !in announced && distanceToNext != null && distanceToNext <= announceDistanceMeters) {
+                announced.add(next)
+                announcementFor(next, distanceToNext)
+            } else {
+                null
+            }
 
         return NavigationSnapshot(
             distanceRemainingMeters = remainingMeters(location),
