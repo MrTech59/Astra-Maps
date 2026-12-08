@@ -14,6 +14,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.HandlerThread
 import android.os.IBinder
 import android.speech.tts.TextToSpeech
 import androidx.core.app.NotificationCompat
@@ -25,7 +26,6 @@ import com.astramaps.app.data.routing.GeoPoint
 import com.astramaps.app.data.routing.Route
 import com.astramaps.app.data.routing.RouteProvider
 import java.util.Locale
-import java.util.concurrent.Executors
 
 /**
  * Turn-by-turn navigation as a foreground service.
@@ -41,7 +41,7 @@ import java.util.concurrent.Executors
  * with the radios off, and the voice is the on-device TTS synthesizer. No code
  * path in this service touches the network.
  *
- * Location callbacks are delivered on a single background executor, not the
+ * Location callbacks are delivered on a dedicated handler thread, not the
  * main thread, because both the initial route calculation and a reroute block
  * for seconds inside BRouter. The single thread also makes the state machine
  * sequential by construction — fixes, reroutes and announcements can never
@@ -49,7 +49,7 @@ import java.util.concurrent.Executors
  */
 class NavigationService : Service(), LocationListener {
 
-    private val executor = Executors.newSingleThreadExecutor()
+    private val locationThread = HandlerThread("astra-navigation-location").apply { start() }
 
     private var routeProvider: RouteProvider? = null
     private var engine: NavigationEngine? = null
@@ -146,8 +146,8 @@ class NavigationService : Service(), LocationListener {
             LocationManager.GPS_PROVIDER,
             LOCATION_INTERVAL_MS,
             LOCATION_MIN_DISTANCE_M,
-            executor,
             this,
+            locationThread.looper,
         )
     }
 
@@ -221,7 +221,7 @@ class NavigationService : Service(), LocationListener {
 
     override fun onDestroy() {
         getSystemService(LocationManager::class.java)?.removeUpdates(this)
-        executor.shutdown()
+        locationThread.quitSafely()
         tts?.shutdown()
         super.onDestroy()
     }
