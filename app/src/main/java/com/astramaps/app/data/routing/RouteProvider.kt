@@ -1,8 +1,8 @@
 package com.astramaps.app.data.routing
 
 import btools.expressions.BExpressionMetaData
+import btools.mapaccess.OsmNode
 import btools.mapaccess.PhysicalFile
-import btools.router.OsmNode
 import btools.router.OsmNodeNamed
 import btools.router.OsmTrack
 import btools.router.RoutingContext
