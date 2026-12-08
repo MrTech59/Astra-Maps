@@ -7,7 +7,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
@@ -56,7 +55,7 @@ class TurnInstructionTest {
 
     @Test
     fun `END does not map to a spoken command`() {
-        val end = voiceHintCodes()["END"] ?: fail("no END constant in VoiceHint")
+        val end = voiceHintCodes()["END"] ?: error("no END constant in VoiceHint")
         assertNull(TurnCommand.byCode(end))
     }
 
