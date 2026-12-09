@@ -103,20 +103,23 @@ class AttributionScreenTest {
 
         val list = composeRule.onNodeWithTag("attribution_credits")
 
-        // Scroll straight to each credit line: stopping at a card's title
-        // can leave the card's lower lines outside the composed window.
-        list.performScrollToNode(hasText("BSD 3-Clause"))
-        composeRule.onNodeWithText("BSD 3-Clause").assertExists()
+        // Scroll to each card title: titles are short enough never to
+        // soft-wrap, so their semantics text is stable. A wrapped Text's
+        // lines become separate semantics leaves, so a mid-line substring
+        // like "BSD 3-Clause" is not matchable on the device — the exact
+        // licence strings are pinned instead by the JVM
+        // AttributionContentTest against AttributionCredits.allText().
+        list.performScrollToNode(hasText("Protomaps"))
+        composeRule.onNodeWithText("Protomaps").assertExists()
 
-        list.performScrollToNode(hasText("BSD 2-Clause"))
-        composeRule.onNodeWithText("BSD 2-Clause").assertExists()
+        list.performScrollToNode(hasText("MapLibre Native for Android"))
+        composeRule.onNodeWithText("MapLibre Native for Android").assertExists()
 
-        list.performScrollToNode(hasText("MIT — vendored in third_party/brouter."))
-        composeRule.onNodeWithText("MIT — vendored in third_party/brouter.").assertExists()
+        list.performScrollToNode(hasText("BRouter"))
+        composeRule.onNodeWithText("BRouter").assertExists()
 
-        list.performScrollToNode(hasText("Pack artifacts are hosted on GitHub Releases."))
-        composeRule.onNodeWithText("Pack artifacts are hosted on GitHub Releases.")
-            .assertExists()
+        list.performScrollToNode(hasText("Remote services"))
+        composeRule.onNodeWithText("Remote services").assertExists()
     }
 
     @Test
