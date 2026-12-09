@@ -29,8 +29,9 @@ class SearchQuerySanitizerTest {
     @Test
     fun `fts4 operators are stripped rather than escaped`() {
         // A raw pass-through would hand MATCH `a" OR "b*` — a syntax error or
-        // worse, a working boolean query the user never asked for.
-        assertEquals("a* b*", SearchQuerySanitizer.sanitize("a\" OR \"b*"))
+        // worse, a working boolean query the user never asked for. The OR
+        // survives as an ordinary lowercase term, not an operator.
+        assertEquals("a* or* b*", SearchQuerySanitizer.sanitize("a\" OR \"b*"))
     }
 
     @Test

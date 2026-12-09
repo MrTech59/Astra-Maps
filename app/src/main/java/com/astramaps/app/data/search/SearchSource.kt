@@ -17,5 +17,5 @@ fun interface SearchSource {
      * Photon source reports failures by throwing so the orchestrator can
      * degrade to local-only results.
      */
-    suspend fun search(rawQuery: String, limit: Int): List<SearchResult>
+    suspend fun search(rawQuery: String, limit: Int = 20): List<SearchResult>
 }

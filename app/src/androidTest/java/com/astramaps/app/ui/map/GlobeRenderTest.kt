@@ -31,7 +31,6 @@ import org.maplibre.android.maps.Style
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Phase 7's globe evaluation, on a real emulator with the `vulkan-opengl`
@@ -141,29 +140,30 @@ class GlobeRenderTest {
         SystemClock.sleep(600)
     }
 
-    /** Swaps the running map to [styleJson]; returns the failure reason, if any. */
+    /**
+     * Swaps the running map to [styleJson]; returns the failure reason, if any.
+     *
+     * A rejected style never fires the style-loaded callback, so a 60 s
+     * timeout is the failure signal; the success path settles in seconds.
+     */
     private fun swapStyle(
         scenario: ActivityScenario<MainActivity>,
         map: MapLibreMap,
         styleJson: String,
     ): String? {
         val loaded = CountDownLatch(1)
-        val failure = AtomicReference<String?>(null)
 
         instrumentation.runOnMainSync {
-            map.addOnDidFailLoadingMapListener { reason ->
-                failure.compareAndSet(null, reason)
-                loaded.countDown()
-            }
             map.setStyle(Style.Builder().fromJson(styleJson)) {
                 loaded.countDown()
             }
         }
 
         if (!loaded.await(60, TimeUnit.SECONDS)) {
-            failure.compareAndSet(null, "style load did not settle within 60 s")
+            return "style load did not settle within 60 s — the renderer likely " +
+                "rejected the style (errors land in logcat)"
         }
-        return failure.get()
+        return null
     }
 
     private fun snapshotOf(scenario: ActivityScenario<MainActivity>, map: MapLibreMap): Bitmap {
