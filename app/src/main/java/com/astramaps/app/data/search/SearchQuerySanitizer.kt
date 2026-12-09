@@ -18,10 +18,14 @@ import java.text.Normalizer
  * so local search and the pack toolchain agree on semantics.
  *
  * Tokenisation folds diacritics away (`Köpenick` → `kopenick*`) before the
- * term is built. The FTS4 table Room generates uses the simple tokenizer,
- * which does not fold case or accents; the pack's prebuilt indexes are built
- * with `unicode61` + `remove_diacritics=2` on the host, and matching its
- * folding here is what lets ASCII-typed queries find accented names.
+ * terms are built. Note the honest limitation: Room's `@Fts4` table uses the
+ * *simple* tokenizer, which splits indexed text at non-ASCII characters, so a
+ * folded full token cannot match a name the tokenizer split — the pack's
+ * prebuilt indexes (unicode61 + `remove_diacritics=2` on the host) are where
+ * full diacritic folding actually lands. Folding here is still correct: it is
+ * exactly what unicode61 would do, so the same query text works against both
+ * indexes, and switching the entity tokenizer to unicode61 (a schema bump for
+ * a later phase) needs no sanitizer change.
  *
  * Returns `null` when the input carries no usable token, so the caller can
  * skip the query entirely instead of passing a bare `*` (which FTS4 rejects)
