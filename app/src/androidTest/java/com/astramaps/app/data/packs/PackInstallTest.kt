@@ -28,7 +28,7 @@ import java.security.MessageDigest
  * The "server" is a directory in the test app's own cache, assembled from the
  * pushed routing fixture (`/data/local/tmp/astra-routing`); `FilePackFetcher`
  * serves it exactly as GitHub Releases would serve production packs. The cell
- * is published as `E5_N50`, whose derived disk name `W175_S45.rd5` cannot
+ * is published as `E5_N50`, whose derived disk name `W175_S40.rd5` cannot
  * collide with `RouteSmokeTest`'s `W170_S40.rd5` — the bytes are the real
  * E10_N50 graph, whose header carries readVersion 11 the installer must
  * confirm against the manifest.
@@ -71,7 +71,7 @@ class PackInstallTest {
     fun tearDown() {
         database.close()
         serverRoot.deleteRecursively()
-        File(routingDir, "segments/W175_S45.rd5").delete()
+        File(routingDir, "segments/W175_S40.rd5").delete()
         File(packsDir, "astra-de-01.pmtiles").delete()
         File(packsDir, "astra-de-01.poi.db").delete()
         File(packsDir, "astra-de-01.pmtiles.part").delete()
@@ -105,7 +105,7 @@ class PackInstallTest {
         assertTrue("map archive in place", File(pack.mapArchivePath).isFile)
         assertFalse(
             "no .part residue",
-            File(routingDir, "segments/W175_S45.rd5.part").exists(),
+            File(routingDir, "segments/W175_S40.rd5.part").exists(),
         )
 
         assertEquals(UpdateOutcome.UpToDate, manager.update(manifest))

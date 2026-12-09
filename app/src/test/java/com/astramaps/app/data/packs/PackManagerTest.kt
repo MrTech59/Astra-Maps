@@ -49,7 +49,7 @@ class PackManagerTest {
     private val cell = "E5_N50"
 
     /** The name BRouter derives for [cell] on disk. */
-    private val diskCellFile = "W175_S45.rd5"
+    private val diskCellFile = "W175_S40.rd5"
 
     @Before
     fun setUp() {
