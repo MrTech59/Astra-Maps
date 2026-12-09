@@ -80,8 +80,16 @@ class AttributionScreenTest {
     }
 
     private fun openAttributionScreen() {
+        // The install card grew the home panel taller than one screen, so
+        // the About button only exists once the list has been scrolled to
+        // it: a LazyColumn simply does not compose items below the fold.
+        scrollHomeTo(hasText("About & attribution"))
         composeRule.onNodeWithText("About & attribution").performClick()
         waitUntilExists(hasText("Data"))
+    }
+
+    private fun scrollHomeTo(matcher: SemanticsMatcher) {
+        composeRule.onNodeWithTag("home_panel").performScrollToNode(matcher)
     }
 
     @Test
@@ -129,7 +137,12 @@ class AttributionScreenTest {
 
         composeRule.onNodeWithContentDescription("Back").performClick()
 
-        waitUntilExists(hasText("About & attribution"))
+        waitUntilExists(hasText("Astra Maps"))
+        // The home list's scroll position survives the attribution round
+        // trip, so scroll explicitly instead of assuming where it rests.
+        scrollHomeTo(hasText("Astra Maps"))
         composeRule.onNodeWithText("Astra Maps").assertIsDisplayed()
+        scrollHomeTo(hasText("About & attribution"))
+        composeRule.onNodeWithText("About & attribution").assertExists()
     }
 }

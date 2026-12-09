@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.astramaps.app.BuildConfig
 import com.astramaps.app.data.map.LocalPack
@@ -75,7 +76,8 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
+                .padding(16.dp)
+                .testTag("home_panel"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {

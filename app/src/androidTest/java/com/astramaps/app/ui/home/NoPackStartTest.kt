@@ -3,7 +3,9 @@ package com.astramaps.app.ui.home
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -68,6 +70,11 @@ class NoPackStartTest {
 
         composeRule.onNodeWithText("Astra Maps").assertIsDisplayed()
         composeRule.onNodeWithText("Offline-first cycling navigation").assertIsDisplayed()
+        // The install card grew the panel taller than one screen, so the
+        // About button only exists once the list has been scrolled to it:
+        // a LazyColumn simply does not compose items below the fold.
+        composeRule.onNodeWithTag("home_panel")
+            .performScrollToNode(hasText("About & attribution"))
         composeRule.onNodeWithText("About & attribution").assertIsDisplayed()
         composeRule.onNodeWithText(
             "None yet — the map, search and routing activate once a regional " +
