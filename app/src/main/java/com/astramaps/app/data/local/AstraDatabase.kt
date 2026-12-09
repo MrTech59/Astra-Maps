@@ -89,6 +89,12 @@ interface PoiSearchDao {
  * from `checkIdentity()` and the app crashes on launch. Bumping the version
  * routes those files through the destructive fallback instead.
  *
+ * Version 3 (Phase 7) *is* a format change: `poi_search` moves from the
+ * default simple FTS4 tokenizer to unicode61, so accented names become findable
+ * from ASCII-typed queries. The index is still fully rebuildable — it is
+ * populated from pack data — so the destructive fallback remains the right
+ * policy, and devices upgrading simply re-index on next pack load.
+ *
  * Once packs ship this must change: dropping the registry would make the app
  * forget packs the user already downloaded until the directory is rescanned,
  * so later schema changes need a real `Migration` (or a rescan-on-open step).
@@ -99,7 +105,7 @@ interface PoiSearchDao {
         InstalledRoutingCellEntity::class,
         PoiSearchEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AstraDatabase : RoomDatabase() {
