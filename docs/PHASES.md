@@ -183,14 +183,41 @@ scan-and-validate pattern as `PackLocator`. The planned
 
 ---
 
-## Phase 7 — Online enhancements
+## Phase 7 — Online enhancements ✅
 
 | Exit criterion | Status |
 |---|---|
-| Self-hosted Photon used as an *optional* search source | ⬜ |
-| Local search remains the default and stays fully offline | ⬜ |
-| Globe rendering evaluated on the `vulkan-opengl` artifact | ⬜ |
-| Mercator style retained as the permanent fallback | ⬜ |
+| Self-hosted Photon used as an *optional* search source | ✅ (`PhotonSearchSource` queries `<base>/api/?q=…` on a base URL the user configures — there is no built-in public host; `PhotonResponseParser` parses the GeoJSON purely for JVM tests; `SearchServiceTest` drives merge, capping and every failure path without a network) |
+| Local search remains the default and stays fully offline | ✅ (`SearchService` consults the Room FTS4 index on every search and leads with its results; `SearchOfflineTest` on the API 35 emulator in airplane mode proves the default settings perform **zero** network attempts and that an enabled-but-unreachable Photon degrades to the local answer through real OkHttp) |
+| Globe rendering evaluated on the `vulkan-opengl` artifact | ✅ (`GlobeRenderTest` loads the globe style into the running app's map on the API 35 emulator: the style loads, tiles decode and roads/water paint; the measurement `ASTRA_GLOBE_PROJECTION mercatorVoidShare=0.0000 globeVoidShare=0.0000` shows the artifact accepts the `projection` key but renders flat — see the facts below) |
+| Mercator style retained as the permanent fallback | ✅ (`MapStyleFactory.build`'s default is `Projection.MERCATOR` and produces a style with no `projection` key at all; `MapStyleFactoryProjectionTest` pins that the default byte-shape is unchanged and the globe variant differs by the projection key alone) |
+
+**Facts the first runs established:**
+
+* **This MapLibre artifact renders a globe style flat.** `vulkan-opengl`
+  13.7.1 parses the style-spec `projection` key without complaint —
+  `GlobeRenderTest` proves the style loads and paints identically — but the
+  void-share measurement (0.0000 for both styles at world zoom, where a real
+  sphere would leave the corners empty) shows the projection is not applied.
+  That is precisely why the globe variant is opt-in and Mercator is the
+  permanent fallback: an artifact that ignores the key costs nothing, and a
+  future artifact that honours it needs no code change.
+* **Room's default FTS4 tokenizer cannot serve diacritic search.** The first
+  device runs proved the *simple* tokenizer keeps `ö` inside the token
+  (`"penick*"` matched nothing) and rejects folded queries outright, so
+  ASCII-typed search could never reach accented names. `poi_search` moved to
+  the `unicode61` tokenizer (schema version 3, rebuilt from pack data on
+  upgrade), which folds exactly like the query sanitizer and like the pack's
+  prebuilt indexes — one folding behaviour end to end.
+* **Malformed MATCH is operator-dependent.** A dangling `OR` throws
+  `SQLiteException` out of Room; unbalanced parentheses parse fine. The
+  sanitizer therefore strips *everything* that is not a token rather than
+  trying to escape selectively, and `SearchOfflineTest` pins the raw-vs-
+  sanitized behaviour the device actually exhibits.
+* **CI gained two guards.** A schema-drift check fails the build if Room
+  regenerates an `app/schemas` JSON that was not committed, and the
+  instrumented script echoes `GlobeRenderTest`'s logcat measurement back into
+  the job log (test stdout alone only reaches the JUnit XML).
 
 ---
 
