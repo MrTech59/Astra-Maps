@@ -296,7 +296,9 @@ class PackManager(
                 )
             }
         }
-        repository.upsertRoutingCell(cellRow(packId, cellName, artifact))
+        // The registry rows are written by install()'s final replacePack, once
+        // every artifact is in place - never during the artifact loop, where
+        // the pack row they reference may not exist yet.
     }
 
     private suspend fun downloadVerified(artifact: PackArtifact, destination: File) {
