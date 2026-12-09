@@ -286,6 +286,7 @@ class PackManagerTest {
         mapBytes: ByteArray?,
         poiBytes: ByteArray?,
         version: String,
+        readVersion: Int = 11,
     ): PackManifest {
         val artifacts = buildList {
             add(
@@ -295,7 +296,7 @@ class PackManagerTest {
                     size = rd5Bytes.size.toLong(),
                     sha256 = sha256(rd5Bytes),
                     cells = listOf(cell),
-                    readVersion = 11,
+                    readVersion = readVersion,
                     md5 = md5(rd5Bytes),
                 ),
             )
@@ -330,7 +331,15 @@ class PackManagerTest {
     }
 
     private fun manifestVersion2(newBytes: ByteArray, lookups: ByteArray): PackManifest =
-        manifest(newBytes, lookups, brfBytes = null, mapBytes = null, poiBytes = null, version = "2.0.0")
+        manifest(
+            newBytes,
+            lookups,
+            brfBytes = null,
+            mapBytes = null,
+            poiBytes = null,
+            version = "2.0.0",
+            readVersion = 12,
+        )
 
     /**
      * A fabricated rd5: 25-long file index (read version in the top 16 bits of
