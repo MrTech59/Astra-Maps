@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.assertCountAtLeast
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -64,7 +63,7 @@ class AttributionScreenTest {
     /**
      * Waits until at least one node matches, without `fetchSemanticsNodes()`:
      * that API is internal in the BOM's Compose version, so the public
-     * `assertCountAtLeast` is run speculatively instead \u2014 an assertion
+     * `assertCountAtLeast` is run speculatively instead — an assertion
      * failure simply means "not there yet".
      */
     private fun waitUntilExists(matcher: SemanticsMatcher) {
@@ -111,7 +110,7 @@ class AttributionScreenTest {
         composeRule.onNodeWithText("BSD 2-Clause").assertExists()
 
         list.performScrollToNode(hasText("BRouter"))
-        composeRule.onNodeWithText("MIT \u2014 vendored in third_party/brouter.").assertExists()
+        composeRule.onNodeWithText("MIT — vendored in third_party/brouter.").assertExists()
 
         list.performScrollToNode(hasText("Remote services"))
         composeRule.onNodeWithText("Pack artifacts are hosted on GitHub Releases.")
