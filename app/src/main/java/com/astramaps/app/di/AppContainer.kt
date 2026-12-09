@@ -12,6 +12,11 @@ import com.astramaps.app.data.packs.PackManager
 import com.astramaps.app.data.packs.RoomPackRepository
 import com.astramaps.app.data.routing.RoutingData
 import com.astramaps.app.data.routing.RoutingDataLocator
+import com.astramaps.app.data.search.LocalSearchSource
+import com.astramaps.app.data.search.PhotonSearchSource
+import com.astramaps.app.data.search.SearchService
+import com.astramaps.app.data.search.SearchSettings
+import com.astramaps.app.data.search.SharedPreferencesSearchSettings
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -91,5 +96,28 @@ class AppContainer(context: Context) {
         repository = RoomPackRepository(database.packDao()),
         fetcher = OkHttpPackFetcher(httpClient),
         syncer = AndroidFileSyncer,
+    )
+
+    /**
+     * Whether the optional Photon geocoder is used, and where it lives.
+     *
+     * Defaults are disabled and empty, so a fresh install makes zero network
+     * requests from search — the offline promise is the default state, not a
+     * mode the user must find a toggle for.
+     */
+    val searchSettings: SearchSettings = SharedPreferencesSearchSettings.from(appContext)
+
+    /**
+     * Local-first search over the pack index, with the optional self-hosted
+     * Photon geocoder appended when the user enables one.
+     *
+     * The Photon source reuses the pack fetcher's HTTP seam, so the same
+     * substitution that lets tests install packs from a local directory lets
+     * them drive search without a network.
+     */
+    val searchService: SearchService = SearchService(
+        local = LocalSearchSource(database.poiSearchDao()),
+        settings = searchSettings,
+        photon = PhotonSearchSource(OkHttpPackFetcher(httpClient)),
     )
 }

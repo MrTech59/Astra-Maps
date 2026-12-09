@@ -12,6 +12,20 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
+ * The map projection a built style requests.
+ *
+ * [MERCATOR] is the default and the permanent fallback: every pack, every
+ * offline path and every existing test renders through it. [GLOBE] is an
+ * *opt-in* style variant — MapLibre's style spec carries the root
+ * `projection` key, and a renderer that does not implement globe simply
+ * renders the same style flat, so the globe variant cannot break rendering;
+ * it can only change how the world is drawn. Whether a given
+ * `vulkan-opengl` artifact actually renders the globe is measured on-device
+ * by `GlobeRenderTest`, which is exactly what "evaluated" means here.
+ */
+enum class Projection { MERCATOR, GLOBE }
+
+/**
  * Builds the MapLibre style for a local vector pack.
  *
  * Three rules hold here:
@@ -38,7 +52,11 @@ object MapStyleFactory {
     const val ATTRIBUTION =
         "<a href=\"https://www.openstreetmap.org/copyright\">&copy; OpenStreetMap contributors</a>"
 
-    fun build(theme: ThemePalette, archiveUrl: String): String {
+    fun build(
+        theme: ThemePalette,
+        archiveUrl: String,
+        projection: Projection = Projection.MERCATOR,
+    ): String {
         require(archiveUrl.startsWith("pmtiles://")) {
             "Astra styles only address local PMTiles archives, got '$archiveUrl'"
         }
@@ -54,6 +72,13 @@ object MapStyleFactory {
         val style = buildJsonObject {
             put("version", 8)
             put("name", "Astra Maps")
+
+            when (projection) {
+                Projection.MERCATOR -> Unit
+                Projection.GLOBE -> putJsonObject("projection") {
+                    put("type", "globe")
+                }
+            }
 
             putJsonObject("sources") {
                 putJsonObject(SOURCE_ID) {
