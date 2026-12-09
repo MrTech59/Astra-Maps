@@ -10,6 +10,7 @@ import com.astramaps.app.data.packs.OkHttpPackFetcher
 import com.astramaps.app.data.packs.PackDirectories
 import com.astramaps.app.data.packs.PackManager
 import com.astramaps.app.data.packs.RoomPackRepository
+import com.astramaps.app.data.routing.RoutingData
 import com.astramaps.app.data.routing.RoutingDataLocator
 import okhttp3.OkHttpClient
 import java.io.File
