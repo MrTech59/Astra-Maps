@@ -116,8 +116,7 @@ echo "Device is offline: $state"
 ./gradlew --no-daemon :app:connectedDebugAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.astra.requireOffline=true
 
-# GlobeRenderTest records its mercator-vs-globe void-share measurement in the
-# app's files dir, because test stdout only reaches the JUnit XML. Surface it
-# in the job log so the Phase 7 evaluation record cites a console-visible line.
-# Deliberately NOT the adb_shell helper: that one discards stdout.
-"${ADB[@]}" shell run-as com.astramaps.app cat files/globe-measurement.txt || true
+# GlobeRenderTest logs its mercator-vs-globe void-share measurement with the
+# ASTRA-GLOBE tag, because test stdout only reaches the JUnit XML. The logcat
+# buffer survives Gradle uninstalling the app, so it is still readable here.
+"${ADB[@]}" logcat -d -s ASTRA-GLOBE || true

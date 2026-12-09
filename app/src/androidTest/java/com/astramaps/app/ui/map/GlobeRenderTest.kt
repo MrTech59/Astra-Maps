@@ -102,10 +102,9 @@ class GlobeRenderTest {
                     .format(mercatorVoid, globeVoid)
             println(record)
             // Test stdout only reaches the JUnit XML, which the CI log does
-            // not show; the runner cats this file back for the Phase 7 record.
-            runCatching {
-                File(targetContext.filesDir, "globe-measurement.txt").writeText(record + "\n")
-            }
+            // not show. The logcat buffer survives Gradle uninstalling the
+            // app, so the runner greps it back for the Phase 7 record.
+            android.util.Log.i("ASTRA-GLOBE", record)
 
             // Back at street framing, the globe style must still decode and
             // paint the pack's tiles exactly like the mercator style does.
