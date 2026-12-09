@@ -117,7 +117,8 @@ fun HomeScreen(
                         Text("Installed packs", style = MaterialTheme.typography.labelMedium)
                         if (installedPackIds.isEmpty()) {
                             Text(
-                                text = "None yet — regional packs arrive in Phase 6.",
+                                text = "None yet — the map, search and routing " +
+                                    "activate once a regional pack is installed.",
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }

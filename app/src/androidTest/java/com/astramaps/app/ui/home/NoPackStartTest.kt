@@ -69,8 +69,10 @@ class NoPackStartTest {
         composeRule.onNodeWithText("Astra Maps").assertIsDisplayed()
         composeRule.onNodeWithText("Offline-first cycling navigation").assertIsDisplayed()
         composeRule.onNodeWithText("About & attribution").assertIsDisplayed()
-        composeRule.onNodeWithText("None yet — regional packs arrive in Phase 6.")
-            .assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "None yet — the map, search and routing activate once a regional " +
+                "pack is installed.",
+        ).assertIsDisplayed()
     }
 
     private fun requireOfflineOrSkip() {
