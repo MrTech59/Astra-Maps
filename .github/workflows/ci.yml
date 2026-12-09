@@ -43,17 +43,17 @@ jobs:
       - name: Compile + unit test
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest :third_party:brouter:build
 
-      # Room regenerates its exported schema JSONs on every build. They are
-      # committed under app/schemas; this artifact lets a regenerated file
-      # (the Phase 7 unicode61 tokenizer change adds 3.json) reach a machine
-      # without a local Android build. Once it is committed this step is
-      # replaced by a drift check that fails the build instead.
-      - name: Upload generated Room schemas
-        uses: actions/upload-artifact@v7
-        with:
-          name: room-schemas
-          path: app/schemas/**/*.json
-          if-no-files-found: error
+      # Room regenerates its exported schema JSONs on every build, and they are
+      # committed under app/schemas. A schema edit without its committed JSON
+      # would leave the next local build regenerating a file nobody reviewed,
+      # so a diff here fails the build instead of passing silently.
+      - name: Room schemas are committed
+        run: |
+          if ! git diff --quiet -- app/schemas; then
+            git status --short -- app/schemas
+            echo "::error title=Room schema drift::a schema JSON changed during the build — commit the regenerated file under app/schemas"
+            exit 1
+          fi
 
       - name: Lint
         run: ./gradlew --no-daemon :app:lintDebug
