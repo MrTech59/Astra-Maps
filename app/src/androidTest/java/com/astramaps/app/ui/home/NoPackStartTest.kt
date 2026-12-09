@@ -62,7 +62,7 @@ class NoPackStartTest {
 
         composeRule.waitUntil(timeoutMillis = 20_000) {
             runCatching {
-                composeRule.onAllNodes(hasText("Astra Maps")).assertCountAtLeast(1)
+                composeRule.onNode(hasText("Astra Maps")).assertExists()
             }.isSuccess
         }
 

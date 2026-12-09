@@ -119,16 +119,13 @@ jobs:
           set -euo pipefail
           AAB=app/build/outputs/bundle/release/app-release.aab
           test -f "$AAB"
-          # bundletool signs bundles with APK Signature Scheme v2, whose block
-          # carries this magic string. `jarsigner -verify -strict` is the wrong
-          # tool here: an AAB's entries are not JAR-signed, so it fails with
-          # per-entry JarInputStream complaints regardless of validity.
-          if grep -aq 'APK Sig Block 42' "$AAB"; then
-            echo "release AAB is signed (v2 scheme): $AAB"
-          else
-            echo "::error title=AAB signature::no APK Signature Scheme v2 block found in $AAB"
-            exit 1
-          fi
+          # bundles are JAR-signed (v1) by AGP's signReleaseBundle, so
+          # `jarsigner -verify` is the right check. Strict mode is not: it
+          # refuses self-signed certificates (our ephemeral CI key) and flags
+          # BUNDLE-METADATA entries as unsigned in the JarInputStream view,
+          # both of which are expected for an AAB, not validity problems.
+          jarsigner -verify "$AAB" | tee /dev/stderr | grep -q 'jar verified'
+          echo "release AAB is signed: $AAB"
 
       - name: Upload release AAB
         uses: actions/upload-artifact@v7

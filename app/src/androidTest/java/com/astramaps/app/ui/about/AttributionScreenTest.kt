@@ -61,15 +61,15 @@ class AttributionScreenTest {
     }
 
     /**
-     * Waits until at least one node matches, without `fetchSemanticsNodes()`:
-     * that API is internal in the BOM's Compose version, so the public
-     * `assertCountAtLeast` is run speculatively instead — an assertion
-     * failure simply means "not there yet".
+     * Waits until a matching node exists. The speculative `assertExists()`
+     * is the public way to probe: an assertion failure simply means "not
+     * there yet". (`fetchSemanticsNodes()` is internal in the BOM's Compose
+     * version, so it cannot be used for a poll.)
      */
     private fun waitUntilExists(matcher: SemanticsMatcher) {
         composeRule.waitUntil(timeoutMillis = 20_000) {
             runCatching {
-                composeRule.onAllNodes(matcher).assertCountAtLeast(1)
+                composeRule.onNode(matcher).assertExists()
             }.isSuccess
         }
     }
