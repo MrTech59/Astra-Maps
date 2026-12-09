@@ -120,7 +120,12 @@ class SearchOfflineTest {
             }
 
         val sanitized = SearchQuerySanitizer.sanitize(raw)!!
-        dao.search(sanitized, limit = 10)
+        val hits = dao.search(sanitized, limit = 10)
+
+        // 'mauer*' AND 'or*' needs a row containing both; none of the seeded
+        // rows does, so empty is the *correct* answer — the point is that it
+        // parsed and ran instead of throwing.
+        assertEquals("sanitized '$sanitized' should run cleanly", 0, hits.size)
     }
 
     @Test

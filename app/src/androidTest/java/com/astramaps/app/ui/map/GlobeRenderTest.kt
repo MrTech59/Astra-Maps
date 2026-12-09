@@ -97,10 +97,15 @@ class GlobeRenderTest {
 
             moveTo(map, latitude = 0.0, longitude = 0.0, zoom = 0.5)
             val globeVoid = voidShare(snapshotOf(scenario, map), theme.land.hex)
-            println(
+            val record =
                 "ASTRA_GLOBE_PROJECTION mercatorVoidShare=%.4f globeVoidShare=%.4f"
-                    .format(mercatorVoid, globeVoid),
-            )
+                    .format(mercatorVoid, globeVoid)
+            println(record)
+            // Test stdout only reaches the JUnit XML, which the CI log does
+            // not show; the runner cats this file back for the Phase 7 record.
+            runCatching {
+                File(targetContext.filesDir, "globe-measurement.txt").writeText(record + "\n")
+            }
 
             // Back at street framing, the globe style must still decode and
             // paint the pack's tiles exactly like the mercator style does.
