@@ -149,17 +149,37 @@ scan-and-validate pattern as `PackLocator`. The planned
 
 ---
 
-## Phase 6 — Pack manager and updates
+## Phase 6 — Pack manager and updates ✅
 
 | Exit criterion | Status |
 |---|---|
-| Manifest fetch + SHA-256 verification | ⬜ |
-| Download to `.part`, fsync, atomic rename | ⬜ |
-| Pack install writes `installed_pack` / `installed_routing_cell` rows | ⬜ |
-| `.df5` delta applied on-device via `Rd5DiffTool.recoverFromDelta` | ⬜ |
-| Delta result MD5 verified before the file is put in place | ⬜ |
-| Fallback to full download when the delta window has expired | ⬜ |
-| Pack deletion removes files and rows | ⬜ |
+| Manifest fetch + SHA-256 verification | ✅ (`PackManifest` decodes the `docs/PACKS.md` §2 schema; every artifact is size- and SHA-256-verified before it is trusted; the mismatch path is proven in `PackManagerTest` — partial file deleted, nothing installed) |
+| Download to `.part`, fsync, atomic rename | ✅ (`downloadVerified`: `.part` → verify → fsync → rename → fsync the directory; `AndroidFileSyncer` really calls fsync via `Os`; JVM tests assert no `.part` residue) |
+| Pack install writes `installed_pack` / `installed_routing_cell` rows | ✅ (`PackInstallTest` on the API 35 emulator, offline, against a real Room database: pack row with version and lookup version, cell row with `readVersion` 11 and the cell's MD5, files in place, then the update no-op and deletion) |
+| `.df5` delta applied on-device via `Rd5DiffTool.recoverFromDelta` | ✅ (`PackManagerTest` builds a real delta with BRouter's own `diff2files`, serves it, and the update replaces the cell **without fetching the full artifact** — recovered byte-identical to the manifest's cell) |
+| Delta result MD5 verified before the file is put in place | ✅ (a delta that recovers the *wrong* cell fails the MD5 comparison and falls back to a full download) |
+| Fallback to full download when the delta window has expired | ✅ (404 on the `.df5` request — `PackFetcher.NotFound` — falls back; both fallbacks land the correct file and MD5) |
+| Pack deletion removes files and rows | ✅ (cells, map archive and place index removed, rows removed, shared routing support `lookups.dat`/profiles kept) |
+
+**Facts the first runs established:**
+
+* **Cell-name reconciliation, generalised.** The Phase 4 `E10_N50` →
+  `W170_S40` mapping is now pinned over a full-grid sweep against BRouter's
+  own arithmetic (`lonDegree − 180 − (lonDegree % 5)`, Java's
+  sign-preserving remainder): a floor-anchored server base `c` maps to
+  `c − 180` / `c − 90` when `c ≥ 0`, and to `c + 5 − 180` / `c + 5 − 90`
+  when `c < 0`. `RoutingCellNames` is the single place this lives, and
+  `RoutingCellNamesTest` fails loudly if a BRouter re-sync changes it.
+* **The rd5 header carries the version in its first long.**
+  `PhysicalFile.checkVersionIntegrity` reads the top 16 bits of long 0 as the
+  read version (the low 48 bits are the file index) — the same trick
+  `RouteProviderTest`'s fabricated headers used, now load-bearing in the
+  installer's staleness checks.
+* **Registry rows come last.** The first instrumented run tripped Room's
+  foreign key: cell rows were upserted during the artifact loop, before the
+  pack row they reference existed. Rows are now written only after every
+  artifact is in place (`replacePack`), which is also the crash-ordering the
+  `.part`-rename rule wants.
 
 ---
 
