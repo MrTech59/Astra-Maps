@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Downloads the Phase 4 routing fixture: the E10_N50 graph cell plus the
-# lookup table and trekking profile it pairs with.
+# lookup table and the trekking profile it pairs with, and derives the quiet
+# profile the offline matrix's row 6 routes with.
 #
 # The cell is the same one the first pack ships (119.3 MB), and it is far too
 # large to commit, so CI fetches it (cached by actions/cache) and pushes it to
@@ -41,6 +42,7 @@ check_fixture() {
     [ "$(stat -c %s "$DEST/segments/$CELL_NAME.rd5" 2>/dev/null || echo 0)" -ge 100000000 ] || return 1
     grep -q '^---lookupversion:' "$DEST/profiles/lookups.dat" 2>/dev/null || return 1
     grep -q -- '---context' "$DEST/profiles/trekking.brf" 2>/dev/null || return 1
+    grep -q 'if isunpaved then 4.0 else 1.1' "$DEST/profiles/quiet.brf" 2>/dev/null || return 1
 }
 
 mkdir -p "$DEST/segments" "$DEST/profiles"
@@ -66,6 +68,19 @@ curl -fSL --retry 3 -o "$DEST/profiles/lookups.dat" "$UPSTREAM/lookups.dat"
 echo "Downloading trekking.brf..."
 curl -fSL --retry 3 -o "$DEST/profiles/trekking.brf" "$UPSTREAM/trekking.brf"
 
+# The offline matrix's row 6 wants a profile that avoids unpaved roads. No
+# such profile exists in upstream's profiles2, so it is derived from the
+# trekking profile just downloaded: same expressions, same lookup-table
+# pairing, with the unpaved cost factors of residential/service ways raised
+# from 1.5/1.6 to 4.0 so the router strongly prefers a paved alternative
+# when one exists. Deriving instead of hand-maintaining a copy keeps the
+# profile and its lookup table at exactly the same version.
+echo "Deriving quiet.brf from trekking.brf..."
+sed \
+    -e 's/if isunpaved then 1.5 else 1.1/if isunpaved then 4.0 else 1.1/' \
+    -e 's/if isunpaved then 1.6 else 1.3/if isunpaved then 4.0 else 1.3/' \
+    "$DEST/profiles/trekking.brf" > "$DEST/profiles/quiet.brf"
+
 # Sanity checks: a truncated or HTML-error-page download must fail here, on
 # the host, not as a confusing failure inside the emulator.
 if ! check_fixture; then
@@ -74,6 +89,7 @@ if ! check_fixture; then
 fi
 
 echo "Fixture ready. Checksums (pin these if the files ever need to be frozen):"
-sha256sum "$DEST/segments/$CELL_NAME.rd5" "$DEST/profiles/lookups.dat" "$DEST/profiles/trekking.brf"
+sha256sum "$DEST/segments/$CELL_NAME.rd5" "$DEST/profiles/lookups.dat" \
+    "$DEST/profiles/trekking.brf" "$DEST/profiles/quiet.brf"
 grep -m1 -- '---lookupversion' "$DEST/profiles/lookups.dat"
 du -h "$DEST/segments/$CELL_NAME.rd5"

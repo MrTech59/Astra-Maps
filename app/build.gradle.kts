@@ -1,5 +1,19 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+// Release signing comes entirely from the environment, so CI and release
+// machines inject their own keystore and the committed build file never
+// carries credentials. With no environment set — every developer build, and
+// the CI R8-check step — the release build stays unsigned exactly as before.
+val releaseKeystorePath: String? = System.getenv("ASTRA_RELEASE_KEYSTORE")
+val releaseStorePassword: String? = System.getenv("ASTRA_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias: String? = System.getenv("ASTRA_RELEASE_KEY_ALIAS")
+val releaseKeyPassword: String? = System.getenv("ASTRA_RELEASE_KEY_PASSWORD")
+val releaseSigningConfigured: Boolean =
+    releaseKeystorePath != null &&
+        releaseStorePassword != null &&
+        releaseKeyAlias != null &&
+        releaseKeyPassword != null
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -30,6 +44,17 @@ android {
         )
     }
 
+    signingConfigs {
+        if (releaseSigningConfigured) {
+            create("release") {
+                storeFile = rootProject.file(releaseKeystorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
@@ -41,6 +66,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             // Ship only the ABIs we actually support. The debug build keeps
             // all four so that the x86_64 emulator and the arm64 phone are
             // both covered without extra configuration.
@@ -136,4 +164,10 @@ dependencies {
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.espresso.core)
+
+    // Compose UI tests (Phase 8: the attribution screen and the no-pack start
+    // state are compose UI; only a compose test rule can assert on them).
+    // Version-managed by the same BOM as the implementation deps.
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }

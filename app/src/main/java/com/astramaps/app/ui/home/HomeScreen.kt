@@ -1,21 +1,31 @@
 package com.astramaps.app.ui.home
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.astramaps.app.BuildConfig
 import com.astramaps.app.data.map.LocalPack
+import com.astramaps.app.ui.about.AttributionScreen
 import com.astramaps.app.ui.map.MapSurface
 
 /**
@@ -33,12 +43,26 @@ fun HomeScreen(
     mapPack: LocalPack? = null,
     darkTheme: Boolean = false,
 ) {
+    var showAttribution by rememberSaveable { mutableStateOf(false) }
+    if (showAttribution) {
+        AttributionScreen(onBack = { showAttribution = false })
+        return
+    }
+
     if (mapPack != null) {
-        MapSurface(
-            pack = mapPack,
-            darkTheme = darkTheme,
-            modifier = modifier.fillMaxSize(),
-        )
+        Box(modifier = modifier.fillMaxSize()) {
+            MapSurface(
+                pack = mapPack,
+                darkTheme = darkTheme,
+                modifier = Modifier.fillMaxSize(),
+            )
+            AboutButton(
+                onClick = { showAttribution = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp),
+            )
+        }
         return
     }
 
@@ -110,6 +134,38 @@ fun HomeScreen(
                     )
                 }
             }
+
+            item {
+                AboutButton(
+                    onClick = { showAttribution = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
+    }
+}
+
+/**
+ * The single entry point to the attribution screen, in both home states.
+ *
+ * `docs/ATTRIBUTION.md` requires the credits to be reachable without a
+ * network; the button itself carries no state and the screen renders from
+ * bundled strings only.
+ */
+@Composable
+private fun AboutButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(4.dp),
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Text(
+            text = "About & attribution",
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(
+                horizontal = 12.dp,
+                vertical = 8.dp,
+            ),
+        )
     }
 }

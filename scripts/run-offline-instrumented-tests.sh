@@ -78,7 +78,7 @@ if [ -d "$FIXTURE_DIR/segments" ]; then
     "${ADB[@]}" push "$FIXTURE_DIR"/segments/W170_S40.rd5 \
         /data/local/tmp/astra-routing/segments/ >/dev/null
     "${ADB[@]}" push "$FIXTURE_DIR"/profiles/lookups.dat "$FIXTURE_DIR"/profiles/trekking.brf \
-        /data/local/tmp/astra-routing/profiles/ >/dev/null
+        "$FIXTURE_DIR"/profiles/quiet.brf /data/local/tmp/astra-routing/profiles/ >/dev/null
     # adb-push'ed files can land 0600, unreadable by the app's uid.
     adb_shell chmod -R a+rX /data/local/tmp/astra-routing
 fi

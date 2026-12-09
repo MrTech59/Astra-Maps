@@ -1,0 +1,7 @@
+First release.
+- Offline vector maps from downloadable regional packs, dark and daylight themes.
+- Offline place and street search over the pack's bundled FTS4 index.
+- Offline cycling routing with the vendored BRouter engine; trekking profile.
+- Turn-by-turn navigation with voice hints and rerouting.
+- Pack updates via binary deltas.
+- About & attribution screen with the complete OpenStreetMap ODbL disclosure.
