@@ -100,14 +100,18 @@ jobs:
           set -euo pipefail
           KS=build/ci-release.keystore
           mkdir -p build
-          keytool -genkeypair -v -keystore "$KS" \
-            -storepass astra-ci-store -keypass astra-ci-key \
+          # PKCS12 (keytool's default) does not support a key password
+          # different from the store password - keytool silently ignores
+          # -keypass, and bundletool then fails to decrypt the key. Use the
+          # same password for both, and say -storetype PKCS12 explicitly.
+          keytool -genkeypair -v -keystore "$KS" -storetype PKCS12 \
+            -storepass astra-ci-store -keypass astra-ci-store \
             -alias astra-ci -keyalg RSA -keysize 2048 -validity 1 \
             -dname "CN=Astra CI,O=Astra Maps,C=DE"
           ASTRA_RELEASE_KEYSTORE="$KS" \
           ASTRA_RELEASE_STORE_PASSWORD=astra-ci-store \
           ASTRA_RELEASE_KEY_ALIAS=astra-ci \
-          ASTRA_RELEASE_KEY_PASSWORD=astra-ci-key \
+          ASTRA_RELEASE_KEY_PASSWORD=astra-ci-store \
             ./gradlew --no-daemon :app:bundleRelease
 
       - name: The release AAB is signed

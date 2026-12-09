@@ -1,5 +1,7 @@
 package com.astramaps.app.ui.about
 
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
@@ -8,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertCountAtLeast
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -59,20 +61,28 @@ class AttributionScreenTest {
         packsDir.delete()
     }
 
+    /**
+     * Waits until at least one node matches, without `fetchSemanticsNodes()`:
+     * that API is internal in the BOM's Compose version, so the public
+     * `assertCountAtLeast` is run speculatively instead \u2014 an assertion
+     * failure simply means "not there yet".
+     */
+    private fun waitUntilExists(matcher: SemanticsMatcher) {
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            runCatching {
+                composeRule.onAllNodes(matcher).assertCountAtLeast(1)
+            }.isSuccess
+        }
+    }
+
     private fun launchToHomeScreen() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        composeRule.waitUntil(timeoutMillis = 20_000) {
-            composeRule.onAllNodes(hasText("Astra Maps"))
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+        waitUntilExists(hasText("Astra Maps"))
     }
 
     private fun openAttributionScreen() {
         composeRule.onNodeWithText("About & attribution").performClick()
-        composeRule.waitUntil(timeoutMillis = 20_000) {
-            composeRule.onNodeWithText("Data").fetchSemanticsNodes().isNotEmpty()
-        }
+        waitUntilExists(hasText("Data"))
     }
 
     @Test
@@ -81,7 +91,7 @@ class AttributionScreenTest {
         openAttributionScreen()
 
         composeRule.onNodeWithText("OpenStreetMap").assertIsDisplayed()
-        composeRule.onNodeWithText("© OpenStreetMap contributors, ODbL 1.0")
+        composeRule.onNodeWithText("\u00a9 OpenStreetMap contributors, ODbL 1.0")
             .assertIsDisplayed()
         composeRule.onNodeWithText("https://www.openstreetmap.org/copyright")
             .assertIsDisplayed()
@@ -101,7 +111,7 @@ class AttributionScreenTest {
         composeRule.onNodeWithText("BSD 2-Clause").assertExists()
 
         list.performScrollToNode(hasText("BRouter"))
-        composeRule.onNodeWithText("MIT — vendored in third_party/brouter.").assertExists()
+        composeRule.onNodeWithText("MIT \u2014 vendored in third_party/brouter.").assertExists()
 
         list.performScrollToNode(hasText("Remote services"))
         composeRule.onNodeWithText("Pack artifacts are hosted on GitHub Releases.")
@@ -115,11 +125,7 @@ class AttributionScreenTest {
 
         composeRule.onNodeWithContentDescription("Back").performClick()
 
-        composeRule.waitUntil(timeoutMillis = 20_000) {
-            composeRule.onNodeWithText("About & attribution")
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+        waitUntilExists(hasText("About & attribution"))
         composeRule.onNodeWithText("Astra Maps").assertIsDisplayed()
     }
 }

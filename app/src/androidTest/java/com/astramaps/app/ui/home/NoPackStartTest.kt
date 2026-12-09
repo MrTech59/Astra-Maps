@@ -3,6 +3,7 @@ package com.astramaps.app.ui.home
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountAtLeast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -61,7 +62,9 @@ class NoPackStartTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
 
         composeRule.waitUntil(timeoutMillis = 20_000) {
-            composeRule.onAllNodes(hasText("Astra Maps")).fetchSemanticsNodes().isNotEmpty()
+            runCatching {
+                composeRule.onAllNodes(hasText("Astra Maps")).assertCountAtLeast(1)
+            }.isSuccess
         }
 
         composeRule.onNodeWithText("Astra Maps").assertIsDisplayed()
