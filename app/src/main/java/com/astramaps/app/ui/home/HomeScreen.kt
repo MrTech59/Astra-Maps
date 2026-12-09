@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,6 +44,8 @@ fun HomeScreen(
     installedPackIds: List<String> = emptyList(),
     mapPack: LocalPack? = null,
     darkTheme: Boolean = false,
+    installState: HomeViewModel.InstallState = HomeViewModel.InstallState.Idle,
+    onInstallPack: (String) -> Unit = {},
 ) {
     var showAttribution by rememberSaveable { mutableStateOf(false) }
     if (showAttribution) {
@@ -137,10 +141,82 @@ fun HomeScreen(
             }
 
             item {
+                InstallPackCard(
+                    installState = installState,
+                    onInstall = onInstallPack,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            item {
                 AboutButton(
                     onClick = { showAttribution = true },
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The no-pack state's way in: paste a pack manifest URL, get a map.
+ *
+ * Packs are published as GitHub Releases assets (`docs/PACKS.md` §6); the
+ * manifest URL is the one string a user needs. Everything below the button
+ * \u2014 fetch, size + SHA-256 verification, atomic install \u2014 is [PackManager]'s
+ * contract, so this card only reflects the [HomeViewModel.InstallState].
+ */
+@Composable
+private fun InstallPackCard(
+    installState: HomeViewModel.InstallState,
+    onInstall: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var manifestUrl by rememberSaveable { mutableStateOf("") }
+    val busy = installState is HomeViewModel.InstallState.FetchingManifest ||
+        installState is HomeViewModel.InstallState.Installing
+
+    Card(modifier = modifier) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Install a pack", style = MaterialTheme.typography.labelMedium)
+            Text(
+                text = "Paste a regional pack's manifest URL. Every file is " +
+                    "verified against the manifest's SHA-256 before it is installed.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedTextField(
+                value = manifestUrl,
+                onValueChange = { manifestUrl = it },
+                label = { Text("Pack manifest URL") },
+                singleLine = true,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            when (installState) {
+                is HomeViewModel.InstallState.FetchingManifest ->
+                    Text("Fetching manifest\u2026", style = MaterialTheme.typography.bodyMedium)
+                is HomeViewModel.InstallState.Installing ->
+                    Text(
+                        "Installing ${installState.packId}\u2026",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                is HomeViewModel.InstallState.Failure ->
+                    Text(
+                        "Install failed: ${installState.message}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                HomeViewModel.InstallState.Idle -> {}
+            }
+            Button(
+                onClick = { onInstall(manifestUrl.trim()) },
+                enabled = !busy && manifestUrl.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Install pack")
             }
         }
     }

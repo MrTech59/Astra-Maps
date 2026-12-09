@@ -38,10 +38,13 @@ class MainActivity : ComponentActivity() {
                     )
                     val packs by viewModel.installedPackIds.collectAsState()
                     val mapPack by viewModel.mapPack.collectAsState()
+                    val installState by viewModel.installState.collectAsState()
                     HomeScreen(
                         installedPackIds = packs,
                         mapPack = mapPack,
                         darkTheme = darkTheme,
+                        installState = installState,
+                        onInstallPack = viewModel::installPack,
                     )
                 }
             }
