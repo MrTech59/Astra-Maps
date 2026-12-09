@@ -5,9 +5,12 @@ package com.astramaps.app.data.search
  *
  * Both implementations ([LocalSearchSource], [PhotonSearchSource]) speak this
  * shape so [SearchService] can merge them without knowing where the answers
- * come from, and JVM tests can substitute fakes for either side.
+ * come from, and JVM tests can substitute fakes for either side. Deliberately
+ * a plain interface rather than `fun interface`: a SAM interface cannot carry
+ * a default `limit`, and callers omitting it should read as "one screen of
+ * results", not as an unbounded query.
  */
-fun interface SearchSource {
+interface SearchSource {
 
     /**
      * Answers [rawQuery] with at most [limit] results.
