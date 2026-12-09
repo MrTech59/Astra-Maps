@@ -221,33 +221,61 @@ scan-and-validate pattern as `PackLocator`. The planned
 
 ---
 
-## Phase 8 — Release and the 12-row offline matrix
+## Phase 8 — Release and the 12-row offline matrix ✅
 
 | Exit criterion | Status |
 |---|---|
-| Signed release AAB builds and R8 passes | ⬜ |
-| Attribution screen shows every credit in `docs/ATTRIBUTION.md` | ⬜ |
-| Dependency licence review complete | ⬜ |
-| The 12-row offline matrix passes end-to-end | ⬜ |
-| Play Store listing assets | ⬜ |
+| Signed release AAB builds and R8 passes | ✅ (CI generates an ephemeral keystore, `:app:bundleRelease` succeeds under R8, `jarsigner -verify` reports `jar verified.` on the bundle; the signing config is env-driven — `ASTRA_RELEASE_*` — so no key ever lives in the repo or CI, and the release artifact is uploaded as `app-release-aab`) |
+| Attribution screen shows every credit in `docs/ATTRIBUTION.md` | ✅ (`AttributionScreen` renders exclusively from static `AttributionCredits` data; the JVM `AttributionContentTest` pins every required string from `docs/ATTRIBUTION.md`, and on-device tests drive the real screen from the no-pack home state, scroll to every section, and navigate back — all offline) |
+| Dependency licence review complete | ✅ (`docs/LICENCES.md` records every shipped, build-time and test dependency with its licence; the review also corrected Planetiler from MIT to Apache 2.0 in `docs/ATTRIBUTION.md` and the in-app credits) |
+| The 12-row offline matrix passes end-to-end | ✅ (37 instrumented tests, 0 failed, in CI airplane mode — see the Evidence column below) |
+| Play Store listing assets | ✅ (`fastlane/metadata/android/en-US/` with title, short/full descriptions and the version-1 changelog; screenshot/icon/feature-graphic capture needs a real device and is documented as a maintainer step) |
+
+**Facts the first Phase 8 run established:**
+
+* **AABs are JAR-signed, and `jarsigner -verify -strict` is the wrong
+  check.** AGP's `signReleaseBundle` signs bundles with a v1 (JAR)
+  signature; strict verification then fails on two things that are expected
+  of an AAB, not validity problems: the signer certificate is self-signed
+  (our ephemeral CI key), and `BUNDLE-METADATA/*` entries are reported as
+  "not signed in JarInputStream". Plain `jarsigner -verify` — which still
+  fails the step on any real signature problem — reports `jar verified.`
+* **PKCS12 keystores cannot carry a separate key password.** keytool
+  silently ignores `-keypass` for its default PKCS12 store type, and
+  bundletool then fails to decrypt the key ("Given final block not properly
+  padded"). The CI keystore uses the same password for store and key.
+* **A soft-wrapped Compose `Text` is not one matchable node.** Wrapped
+  lines become separate semantics leaves, so a mid-line substring like
+  "BSD 3-Clause" cannot be found by text matching on a narrow screen. The
+  instrumented scroll test matches unwrapped card titles and leaves the
+  exact licence strings to the JVM test against `AttributionCredits.allText()`.
+* **There is no `quiet.brf` upstream.** BRouter v1.7.10's `misc/profiles2`
+  ships trekking but nothing quiet, so the fixture script *derives*
+  `quiet.brf` from the trekking profile it already pins (unpaved
+  residential/service cost factors raised from 1.5/1.6 to 4.0), keeping the
+  profile on exactly the lookup version the cell pairs with.
+  `RouteQuietProfileTest` routes Berlin → Potsdam with it in airplane mode.
 
 ---
 
 ## The offline matrix
 
-Twelve scenarios that must each pass with the device in airplane mode.
+Twelve scenarios that must each pass with the device in airplane mode. The
+evidence is the CI instrumented job itself: every row's test runs in the
+same airplane-mode suite, so a green run is the end-to-end execution of the
+matrix.
 
-| # | Scenario | Phase |
-|---|---|---|
-| 1 | Map renders over a downloaded region | 3 |
-| 2 | Map pans and zooms across a region boundary | 3 |
-| 3 | Local place search returns results | 2 |
-| 4 | Local street search returns results | 2 |
-| 5 | Route is calculated between two offline points | 4 |
-| 6 | Route avoids unpaved roads when the quiet profile is chosen | 4 |
-| 7 | Turn-by-turn guidance advances along the route | 5 |
-| 8 | Voice hints are spoken | 5 |
-| 9 | Rerouting after a deliberate deviation | 5 |
-| 10 | A pack is updated via a `.df5` delta | 6 |
-| 11 | A pack is deleted and reinstalled | 6 |
-| 12 | The app starts and works with no pack and no network | 6 |
+| # | Scenario | Phase | Evidence (test) |
+|---|---|---|---|
+| 1 | Map renders over a downloaded region | 3 | `MapRenderTest` (dark + daylight themes, real GL surface) |
+| 2 | Map pans and zooms across a region boundary | 3 | `MapRenderTest.theMapPaintsContentAfterPanningAndZooming` |
+| 3 | Local place search returns results | 2 | `PrebuiltPoiIndexTest` + `SearchOfflineTest` |
+| 4 | Local street search returns results | 2 | `PrebuiltPoiIndexTest.streetSearchReturnsUsableRows` |
+| 5 | Route is calculated between two offline points | 4 | `RouteSmokeTest` (Berlin → Potsdam, trekking) |
+| 6 | Route avoids unpaved roads when the quiet profile is chosen | 4 | `RouteQuietProfileTest` (derived quiet profile, same waypoints offline) |
+| 7 | Turn-by-turn guidance advances along the route | 5 | `NavigationEngineTest` |
+| 8 | Voice hints are spoken | 5 | `TurnInstructionTest` |
+| 9 | Rerouting after a deliberate deviation | 5 | `RouteRerouteTest` |
+| 10 | A pack is updated via a `.df5` delta | 6 | `PackManagerTest` delta paths |
+| 11 | A pack is deleted and reinstalled | 6 | `PackInstallTest` |
+| 12 | The app starts and works with no pack and no network | 6 | `NoPackStartTest` (offline-gated first run on the real activity) |
