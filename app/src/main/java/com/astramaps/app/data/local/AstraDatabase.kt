@@ -30,6 +30,9 @@ interface PackDao {
     @Query("SELECT * FROM installed_routing_cell WHERE packId = :packId")
     fun routingCells(packId: String): Flow<List<InstalledRoutingCellEntity>>
 
+    @Query("SELECT * FROM installed_routing_cell WHERE packId = :packId")
+    suspend fun cellsForPack(packId: String): List<InstalledRoutingCellEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertRoutingCell(cell: InstalledRoutingCellEntity)
 

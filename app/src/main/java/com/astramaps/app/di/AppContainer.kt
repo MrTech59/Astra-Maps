@@ -5,8 +5,14 @@ import androidx.room.Room
 import com.astramaps.app.BuildConfig
 import com.astramaps.app.data.local.AstraDatabase
 import com.astramaps.app.data.map.PackLocator
+import com.astramaps.app.data.packs.AndroidFileSyncer
+import com.astramaps.app.data.packs.OkHttpPackFetcher
+import com.astramaps.app.data.packs.PackDirectories
+import com.astramaps.app.data.packs.PackManager
+import com.astramaps.app.data.packs.RoomPackRepository
 import com.astramaps.app.data.routing.RoutingDataLocator
 import okhttp3.OkHttpClient
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
@@ -68,4 +74,21 @@ class AppContainer(context: Context) {
      * from the located dataset; Phase 5's navigation service is the first one.
      */
     val routingDataLocator: RoutingDataLocator = RoutingDataLocator(appContext)
+
+    /**
+     * Installs, updates and deletes regional packs per `docs/PACKS.md`.
+     *
+     * The fetcher rides on [httpClient] (the pack-specific timeouts live
+     * there); the syncer is the real fsync, because the `.part` → rename
+     * install rule is only as atomic as the flush that precedes it.
+     */
+    val packManager: PackManager = PackManager(
+        dirs = PackDirectories(
+            packsDir = File(appContext.filesDir, "packs"),
+            routingDir = File(appContext.filesDir, RoutingData.DIRECTORY_NAME),
+        ),
+        repository = RoomPackRepository(database.packDao()),
+        fetcher = OkHttpPackFetcher(httpClient),
+        syncer = AndroidFileSyncer,
+    )
 }
