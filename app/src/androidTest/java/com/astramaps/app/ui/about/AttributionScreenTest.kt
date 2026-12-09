@@ -103,16 +103,18 @@ class AttributionScreenTest {
 
         val list = composeRule.onNodeWithTag("attribution_credits")
 
-        list.performScrollToNode(hasText("Protomaps"))
+        // Scroll straight to each credit line: stopping at a card's title
+        // can leave the card's lower lines outside the composed window.
+        list.performScrollToNode(hasText("BSD 3-Clause"))
         composeRule.onNodeWithText("BSD 3-Clause").assertExists()
 
-        list.performScrollToNode(hasText("MapLibre Native for Android"))
+        list.performScrollToNode(hasText("BSD 2-Clause"))
         composeRule.onNodeWithText("BSD 2-Clause").assertExists()
 
-        list.performScrollToNode(hasText("BRouter"))
+        list.performScrollToNode(hasText("MIT — vendored in third_party/brouter."))
         composeRule.onNodeWithText("MIT — vendored in third_party/brouter.").assertExists()
 
-        list.performScrollToNode(hasText("Remote services"))
+        list.performScrollToNode(hasText("Pack artifacts are hosted on GitHub Releases."))
         composeRule.onNodeWithText("Pack artifacts are hosted on GitHub Releases.")
             .assertExists()
     }
