@@ -137,9 +137,12 @@ class AttributionScreenTest {
 
         composeRule.onNodeWithContentDescription("Back").performClick()
 
-        waitUntilExists(hasText("Astra Maps"))
-        // The home list's scroll position survives the attribution round
-        // trip, so scroll explicitly instead of assuming where it rests.
+        // Attribution is an overlay now, so the panel beneath never left
+        // composition and its list keeps whatever scroll position
+        // openAttributionScreen left it at (the About button, near the
+        // bottom) — off-screen LazyColumn items are simply not composed, so
+        // waiting for the headline could poll forever. Scroll first, then
+        // assert on what the panel actually shows.
         scrollHomeTo(hasText("Astra Maps"))
         composeRule.onNodeWithText("Astra Maps").assertIsDisplayed()
         scrollHomeTo(hasText("About & attribution"))

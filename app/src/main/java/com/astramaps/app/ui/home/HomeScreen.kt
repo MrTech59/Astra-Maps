@@ -52,22 +52,38 @@ fun HomeScreen(
     onSelectPack: (String) -> Unit = {},
 ) {
     var showAttribution by rememberSaveable { mutableStateOf(false) }
-    if (showAttribution) {
-        AttributionScreen(onBack = { showAttribution = false })
-        return
-    }
 
     // The map is the app once a pack exists, but the pack panel must stay
     // reachable: installing a second region is done there, and so is seeing
     // which region the map currently draws.
     var showPackPanel by rememberSaveable { mutableStateOf(false) }
-    if (mapPack != null && !showPackPanel) {
-        Box(modifier = modifier.fillMaxSize()) {
+
+    // Attribution is an overlay rather than an early-return branch on purpose:
+    // an early return leaves composition, and a `rememberSaveable` state does
+    // not survive that \u2014 returning from attribution used to discard
+    // `showPackPanel` and dump the user back on the map instead of the panel
+    // they had opened (first caught by PackPanelTest on the emulator).
+    Box(modifier = modifier.fillMaxSize()) {
+        if (mapPack != null && !showPackPanel) {
             MapSurface(
                 pack = mapPack,
                 darkTheme = darkTheme,
                 modifier = Modifier.fillMaxSize(),
             )
+        } else {
+            PackPanel(
+                installedPackIds = installedPackIds,
+                mapPack = mapPack,
+                activePackId = activePackId,
+                installState = installState,
+                onInstallPack = onInstallPack,
+                onSelectPack = onSelectPack,
+                onBackToMap = { showPackPanel = false },
+                onOpenAttribution = { showAttribution = true },
+            )
+        }
+
+        if (mapPack != null && !showPackPanel && !showAttribution) {
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -81,10 +97,31 @@ fun HomeScreen(
                 )
             }
         }
-        return
-    }
 
-    Scaffold(modifier = modifier) { innerPadding ->
+        if (showAttribution) {
+            AttributionScreen(onBack = { showAttribution = false })
+        }
+    }
+}
+
+/**
+ * The pack panel: build details, the installed-pack list (rows switch the
+ * region the map draws), the install-by-manifest-URL card, and the attribution
+ * entry point. Shown with no pack installed, and over the map's shoulder via
+ * the map's Packs button.
+ */
+@Composable
+private fun PackPanel(
+    installedPackIds: List<String>,
+    mapPack: LocalPack?,
+    activePackId: String?,
+    installState: HomeViewModel.InstallState,
+    onInstallPack: (String) -> Unit,
+    onSelectPack: (String) -> Unit,
+    onBackToMap: () -> Unit,
+    onOpenAttribution: () -> Unit,
+) {
+    Scaffold { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -103,7 +140,7 @@ fun HomeScreen(
             if (mapPack != null) {
                 item {
                     Button(
-                        onClick = { showPackPanel = false },
+                        onClick = onBackToMap,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Back to map")
@@ -162,7 +199,7 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .clickable(enabled = mapPack != null) {
                             onSelectPack(packId)
-                            showPackPanel = false
+                            onBackToMap()
                         },
                 ) {
                     Text(
@@ -183,7 +220,7 @@ fun HomeScreen(
 
             item {
                 AboutButton(
-                    onClick = { showAttribution = true },
+                    onClick = onOpenAttribution,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
