@@ -24,6 +24,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import java.io.File
@@ -101,6 +103,38 @@ class MapRenderTest {
 
         assertTileJsonResolved(frame)
         assertPainted(frame, theme.land.hex, theme.waterFill!!.hex, "daylight")
+    }
+
+    /**
+     * Matrix row 2: the map pans and zooms and keeps painting real content.
+     *
+     * Rendering once proves the style works; this proves the *camera* works,
+     * which is a different failure class (a stale framebuffer, tiles never
+     * re-requested after a move). Both camera positions sit inside the
+     * committed fixture's extent (13.38–13.42 / 52.50–52.53), so the second
+     * frame can only come from newly decoded tiles — with a single small
+     * archive there is no neighbouring region to cross, and the honest claim
+     * this test can make is that content is re-rendered at every position,
+     * not that a pack boundary was traversed.
+     */
+    @Test
+    fun theMapPaintsContentAfterPanningAndZooming() {
+        val positions = listOf(
+            LatLng(52.515, 13.410) to 14.0,
+            LatLng(52.505, 13.385) to 13.0,
+        )
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val map = awaitSourceResolved(scenario)
+
+            for ((latLng, zoom) in positions) {
+                scenario.onActivity { _ ->
+                    map.moveCamera(CameraUpdateFactory.newLatLngZoom(latLng, zoom))
+                }
+                val frame = awaitPaintedFrame(scenario, map)
+                assertTileJsonResolved(frame)
+            }
+        }
     }
 
     // --- rendering ---------------------------------------------------------------

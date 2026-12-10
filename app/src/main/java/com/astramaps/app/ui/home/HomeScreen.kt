@@ -1,21 +1,34 @@
 package com.astramaps.app.ui.home
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.astramaps.app.BuildConfig
 import com.astramaps.app.data.map.LocalPack
+import com.astramaps.app.ui.about.AttributionScreen
 import com.astramaps.app.ui.map.MapSurface
 
 /**
@@ -32,13 +45,29 @@ fun HomeScreen(
     installedPackIds: List<String> = emptyList(),
     mapPack: LocalPack? = null,
     darkTheme: Boolean = false,
+    installState: HomeViewModel.InstallState = HomeViewModel.InstallState.Idle,
+    onInstallPack: (String) -> Unit = {},
 ) {
+    var showAttribution by rememberSaveable { mutableStateOf(false) }
+    if (showAttribution) {
+        AttributionScreen(onBack = { showAttribution = false })
+        return
+    }
+
     if (mapPack != null) {
-        MapSurface(
-            pack = mapPack,
-            darkTheme = darkTheme,
-            modifier = modifier.fillMaxSize(),
-        )
+        Box(modifier = modifier.fillMaxSize()) {
+            MapSurface(
+                pack = mapPack,
+                darkTheme = darkTheme,
+                modifier = Modifier.fillMaxSize(),
+            )
+            AboutButton(
+                onClick = { showAttribution = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp),
+            )
+        }
         return
     }
 
@@ -47,7 +76,8 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
+                .padding(16.dp)
+                .testTag("home_panel"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -93,7 +123,8 @@ fun HomeScreen(
                         Text("Installed packs", style = MaterialTheme.typography.labelMedium)
                         if (installedPackIds.isEmpty()) {
                             Text(
-                                text = "None yet — regional packs arrive in Phase 6.",
+                                text = "None yet — the map, search and routing " +
+                                    "activate once a regional pack is installed.",
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -110,6 +141,110 @@ fun HomeScreen(
                     )
                 }
             }
+
+            item {
+                InstallPackCard(
+                    installState = installState,
+                    onInstall = onInstallPack,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            item {
+                AboutButton(
+                    onClick = { showAttribution = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
+    }
+}
+
+/**
+ * The no-pack state's way in: paste a pack manifest URL, get a map.
+ *
+ * Packs are published as GitHub Releases assets (`docs/PACKS.md` §6); the
+ * manifest URL is the one string a user needs. Everything below the button
+ * \u2014 fetch, size + SHA-256 verification, atomic install \u2014 is [PackManager]'s
+ * contract, so this card only reflects the [HomeViewModel.InstallState].
+ */
+@Composable
+private fun InstallPackCard(
+    installState: HomeViewModel.InstallState,
+    onInstall: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var manifestUrl by rememberSaveable { mutableStateOf("") }
+    val busy = installState is HomeViewModel.InstallState.FetchingManifest ||
+        installState is HomeViewModel.InstallState.Installing
+
+    Card(modifier = modifier) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Install a pack", style = MaterialTheme.typography.labelMedium)
+            Text(
+                text = "Paste a regional pack's manifest URL. Every file is " +
+                    "verified against the manifest's SHA-256 before it is installed.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedTextField(
+                value = manifestUrl,
+                onValueChange = { manifestUrl = it },
+                label = { Text("Pack manifest URL") },
+                singleLine = true,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            when (installState) {
+                is HomeViewModel.InstallState.FetchingManifest ->
+                    Text("Fetching manifest\u2026", style = MaterialTheme.typography.bodyMedium)
+                is HomeViewModel.InstallState.Installing ->
+                    Text(
+                        "Installing ${installState.packId}\u2026",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                is HomeViewModel.InstallState.Failure ->
+                    Text(
+                        "Install failed: ${installState.message}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                HomeViewModel.InstallState.Idle -> {}
+            }
+            Button(
+                onClick = { onInstall(manifestUrl.trim()) },
+                enabled = !busy && manifestUrl.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Install pack")
+            }
+        }
+    }
+}
+
+/**
+ * The single entry point to the attribution screen, in both home states.
+ *
+ * `docs/ATTRIBUTION.md` requires the credits to be reachable without a
+ * network; the button itself carries no state and the screen renders from
+ * bundled strings only.
+ */
+@Composable
+private fun AboutButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(4.dp),
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Text(
+            text = "About & attribution",
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(
+                horizontal = 12.dp,
+                vertical = 8.dp,
+            ),
+        )
     }
 }

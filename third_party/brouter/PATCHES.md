@@ -46,7 +46,7 @@ Verified by reading the vendored v1.7.10 source (not assumed):
 | Waypoints are `OsmNodeNamed` | `RoutingContext.setWaypoint(OsmNodeNamed wp, boolean endpoint)` and the three-argument overload with a pending endpoint. |
 | Coordinates are `int` pairs | `RoutingContext.calcDistance(int lon1, int lat1, int lon2, int lat2)` — integers, not doubles. BRouter's convention is **microdegrees** (1e-6°); confirm the exact scale in `OsmNodeNamed` before Phase 4 wires it up. |
 | `RoutingContext` replaces `BRouterContext` | `btools.router.BRouterContext` does not exist in 1.7.10. `btools.router.RoutingContextBridge` does not exist either — both were dropped in the rewrite. |
-| The model hook is private | `private void setModel(String className)`, invoked as `setModel(expctxGlobal._modelClass)`. `RoutingContext` has a public `initModel()`. |
+| The model hook was private | Upstream: `private void setModel(String className)`, invoked as `setModel(expctxGlobal._modelClass)`. **Patched to `public` locally** — see the patch log below. `RoutingContext` also has a public `initModel()`. |
 | Default memory class | `public int memoryclass = 64;` — the peak heap BRouter may use for the routing graph, in megabytes. This is the value that must be tuned for a mid-range phone. |
 | Engine entry point | `RoutingEngine.run()` / `doRun(long maxRunningTime)`, with `getFoundTrack(): OsmTrack`, `getErrorMessage(): String`, `getDistance()`, `getAscend()`, `getTime()`. |
 | Voice hints | `btools.router.VoiceHint` holds **19** `static final int` constants: 18 navigation codes (`C`=1 … `ER`=18) plus `END`=100. They are **package-private**, so they must be read reflectively — there are no public accessors. |
@@ -63,16 +63,23 @@ The approved plan prefers a small patch over vendored `RoutingContext` to allow
 selecting a routing model programmatically, rather than relying on the
 `---model:` tag which only appears in `car-vario*.brf` upstream.
 
-**Status: not yet applied.** When it is, record it here in the format below.
+**Status: applied 2026-10-22.** Patch log:
 
 ```
-### <date> — <one-line summary>
+### 2026-10-22 — make RoutingContext.setModel public
 
 - File: brouter-core/src/main/java/btools/router/RoutingContext.java
-- Upstream commit / issue:
-- Rationale:
-- Behaviour change:
-- Upstreamability: (is this accepted upstream? link)
+- Upstream commit / issue: none (local change)
+- Rationale: stock cycling profiles carry no `---model:` tag, so the path
+  model cannot be selected from a profile. Phase 4 wants model selection
+  available to the app (`RouteProvider`'s `modelClass` parameter) without
+  reaching through the `expctxGlobal._modelClass` field.
+- Behaviour change: none by itself. `readGlobalConfig()` calls `setModel`
+  exactly as before; the only difference is that the method is callable from
+  outside the package, after the profile has been parsed, to re-select the
+  model programmatically.
+- Upstreamability: not proposed upstream yet. Upstream would likely prefer
+  a public API on `RoutingContext` or a profile tag; revisit on re-sync.
 ```
 
 MIT permits modification provided the copyright notice and licence are

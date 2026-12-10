@@ -32,8 +32,9 @@ import java.io.File
  * outright by `checkIdentity()`, so a teammate upgrading across a schema edit
  * gets a crash on launch, not a migration.
  *
- * [AstraDatabase] therefore declares version 2, which routes any pre-release
- * v1 file through the destructive fallback. This test builds exactly that
+ * [AstraDatabase] therefore declares a bumped version (3 since Phase 7's
+ * unicode61 tokenizer change), which routes any pre-release file with a
+ * foreign hash through the destructive fallback. This test builds exactly that
  * stale file — v1, foreign hash, a `poi_search` with the wrong columns — and
  * proves the app's configuration replaces it instead of throwing.
  *
@@ -73,7 +74,7 @@ class RoomSchemaUpgradeTest {
             // should be revisited rather than silently following it.
             assertEquals(
                 "the stale file should have been upgraded to the current schema",
-                2,
+                3,
                 opened.version,
             )
 

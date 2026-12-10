@@ -62,6 +62,27 @@ device_is_offline() {
 
 trap radios_on EXIT
 
+# The Phase 4 route smoke test needs the E10_N50 graph cell on the device, and
+# the push must happen while the connection to the emulator still has a
+# network — once airplane mode is on, nothing can pull the 119 MB across.
+# Optional on a developer host: without fixtures/routing the suite runs with
+# RouteSmokeTest skipped; CI always has the fixture (scripts/fetch-routing-fixture.sh).
+FIXTURE_DIR="fixtures/routing"
+if [ -d "$FIXTURE_DIR/segments" ]; then
+    echo 'Pushing routing fixture...'
+    adb_shell rm -rf /data/local/tmp/astra-routing
+    "${ADB[@]}" shell mkdir -p /data/local/tmp/astra-routing/segments \
+        /data/local/tmp/astra-routing/profiles
+    # The cell is named the way BRouter 1.7.10 derives it at runtime
+    # (W170_S40.rd5 = the 10-15E / 50-55N cell, "E10_N50" in the manifest).
+    "${ADB[@]}" push "$FIXTURE_DIR"/segments/W170_S40.rd5 \
+        /data/local/tmp/astra-routing/segments/ >/dev/null
+    "${ADB[@]}" push "$FIXTURE_DIR"/profiles/lookups.dat "$FIXTURE_DIR"/profiles/trekking.brf \
+        "$FIXTURE_DIR"/profiles/quiet.brf /data/local/tmp/astra-routing/profiles/ >/dev/null
+    # adb-push'ed files can land 0600, unreadable by the app's uid.
+    adb_shell chmod -R a+rX /data/local/tmp/astra-routing
+fi
+
 echo 'Disabling radios...'
 radios_off
 
@@ -94,3 +115,8 @@ echo "Device is offline: $state"
 
 ./gradlew --no-daemon :app:connectedDebugAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.astra.requireOffline=true
+
+# GlobeRenderTest logs its mercator-vs-globe void-share measurement with the
+# ASTRA-GLOBE tag, because test stdout only reaches the JUnit XML. The logcat
+# buffer survives Gradle uninstalling the app, so it is still readable here.
+"${ADB[@]}" logcat -d -s ASTRA-GLOBE || true

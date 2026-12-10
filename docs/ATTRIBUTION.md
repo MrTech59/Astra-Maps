@@ -72,7 +72,7 @@ must say **"adapted from"** rather than merely crediting them.
 |---|---|---|
 | [MapLibre Native for Android](https://github.com/maplibre/maplibre-native) | BSD 2-Clause | Bundled in the APK (`org.maplibre.gl:android-sdk-vulkan-opengl:13.7.1`) |
 | [BRouter](https://github.com/abrensch/brouter) | MIT | Vendored in `third_party/brouter/` — see its `LICENSE` |
-| [Planetiler](https://github.com/onthegomap/planetiler) | MIT | Build-time only; not shipped in the APK |
+| [Planetiler](https://github.com/onthegomap/planetiler) | Apache 2.0 | Build-time only; not shipped in the APK |
 | [Photon](https://github.com/komoot/photon) | Apache 2.0 | Optional hosted service — not shipped in the APK |
 | [OkHttp](https://square.github.io/okhttp/) | Apache 2.0 | Bundled |
 | [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) | Apache 2.0 | Bundled |

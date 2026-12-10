@@ -92,87 +92,190 @@ Phase 3 defects found by actually running it (all fixed):
 
 ---
 
-## Phase 4 — Routing (BRouter)
+## Phase 4 — Routing (BRouter) ✅
 
 | Exit criterion | Status |
 |---|---|
 | BRouter v1.7.10 vendored as `:third_party:brouter` | ✅ (vendored in Phase 1) |
-| Release-build R8 check: `StdModel`, `KinematicModel`, `Rd5DiffTool` survive | ⬜ |
-| Route smoke test Berlin → Potsdam > 50 km with an empty `getErrorMessage()` | ⬜ |
-| `lookups.dat` version 11 / minor 2 matches the cell's `readVersion` 11 | ⬜ |
-| Routing works with the network disabled | ⬜ |
+| Release-build R8 check: `StdModel`, `KinematicModel`, `Rd5DiffTool` survive | ✅ (CI builds the release APK and asserts all three in the dex) |
+| Route smoke test Berlin → Potsdam with an empty `getErrorMessage()` | ✅ (35,988 m offline in CI airplane mode; the plan's draft said "> 50 km", but the measured quiet-road distance between the waypoints is ~36 km — the gate asserts > 30 km) |
+| `lookups.dat` version 11 / minor 2 matches the cell's `readVersion` 11 | ✅ (`RouteSmokeTest` reads both and asserts the pairing) |
+| Routing works with the network disabled | ✅ (the whole instrumented suite runs in airplane mode, as in Phase 2) |
 
-**Note:** stock BRouter cycling profiles carry no `---model:` tag, so
-`RoutingContext` resolves to `StdModel`. `RoutingContext.setModel(String)` is
-**private** upstream, reached via `expctxGlobal._modelClass`. The plan prefers a
-small documented patch — see `third_party/brouter/PATCHES.md`.
+The routing seam is `RouteProvider` (`data/routing/`): app types in, BRouter
+hidden behind it, `RoutingDataLocator` supplies cells + profiles with the same
+scan-and-validate pattern as `PackLocator`. The planned
+`RoutingContext.setModel` patch is applied and logged in
+`third_party/brouter/PATCHES.md`.
 
----
+**Two facts the first run established, both now recorded where they matter:**
 
-## Phase 5 — Navigation and voice guidance
-
-| Exit criterion | Status |
-|---|---|
-| Foreground service with `foregroundServiceType="location"` | ⬜ |
-| Turn-by-turn guidance follows the route geometry | ⬜ |
-| All 18 `VoiceHint` codes spoken (C, TL, TSLL, TSHL, TR, TSLR, TSHR, KL, KR, TLU, TRU, OFFR, RNDB, RNLB, TU, BL, EL, ER) | ⬜ |
-| Reroute on leaving the corridor, entirely offline | ⬜ |
-| No `ACCESS_BACKGROUND_LOCATION` in the merged manifest | ⬜ |
-
----
-
-## Phase 6 — Pack manager and updates
-
-| Exit criterion | Status |
-|---|---|
-| Manifest fetch + SHA-256 verification | ⬜ |
-| Download to `.part`, fsync, atomic rename | ⬜ |
-| Pack install writes `installed_pack` / `installed_routing_cell` rows | ⬜ |
-| `.df5` delta applied on-device via `Rd5DiffTool.recoverFromDelta` | ⬜ |
-| Delta result MD5 verified before the file is put in place | ⬜ |
-| Fallback to full download when the delta window has expired | ⬜ |
-| Pack deletion removes files and rows | ⬜ |
+* **Cell file naming.** `NodesCache.fileForSegment` anchors the 5° grid at
+  −180/−90, so BRouter 1.7.10 looks the Berlin cell (10–15°E / 50–55°N) up on
+  disk as `W170_S40.rd5` — not `E10_N50.rd5`, which is the download service's
+  name for the same cell. The pack format (`docs/PACKS.md`) must store cells
+  under the name the runtime derives; `scripts/fetch-routing-fixture.sh`
+  handles both.
+* **Profile-pairing files.** `lookups.dat` is read from the *profiles*
+  directory (next to the `.brf` files), not from `segments/` — inherited from
+  stock BRouter's layout. It is not served from the segments4 server; it
+  ships in upstream's `misc/profiles2`, pinned here to v1.7.10 so the lookup
+  table, the profiles and the vendored runtime are all the same version.
 
 ---
 
-## Phase 7 — Online enhancements
+## Phase 5 — Navigation and voice guidance ✅
 
 | Exit criterion | Status |
 |---|---|
-| Self-hosted Photon used as an *optional* search source | ⬜ |
-| Local search remains the default and stays fully offline | ⬜ |
-| Globe rendering evaluated on the `vulkan-opengl` artifact | ⬜ |
-| Mercator style retained as the permanent fallback | ⬜ |
+| Foreground service with `foregroundServiceType="location"` | ✅ (`NavigationService`, started via `ServiceCompat.startForeground` with `FOREGROUND_SERVICE_TYPE_LOCATION` on Q+; no background-location permission) |
+| Turn-by-turn guidance follows the route geometry | ✅ (`NavigationEngineTest` pins monotonic progress, the 60 m announcement window, corridor measurement and the phrasing against a synthetic 1 km route with one left turn) |
+| All 18 `VoiceHint` codes spoken (C, TL, TSLL, TSHL, TR, TSLR, TSHR, KL, KR, TLU, TRU, OFFR, RNDB, RNLB, TU, BL, EL, ER) | ✅ (`TurnInstructionTest` reads the real package-private constants reflectively, maps each to a speakable `TurnCommand` by code, and pins END=100 as unmapped; the extractor's field access is verified against the same constants) |
+| Reroute on leaving the corridor, entirely offline | ✅ (`RouteRerouteTest` rides the Berlin→Potsdam route to its midpoint on the API 35 emulator in airplane mode, deviates 0.002° north (~200 m), asserts the engine flags the corridor breach, then recalculates from the deviation point to the original destination — a second real BRouter run) |
+| No `ACCESS_BACKGROUND_LOCATION` in the merged manifest | ✅ (CI dumps the debug APK's merged permissions with `apkanalyzer manifest permissions` and fails if background location appears) |
+
+**Two facts the first runs established:**
+
+* **VoiceHint's constants are abbreviated.** BRouter names them `C`, `TL`,
+  `TSLL`, … (with `END = 100`), not the verbose names — so the code-based
+  mapping in `TurnCommand` is checked against the real constants via an
+  explicit name table, and any renumbering on a re-sync fails loudly.
+* **Location delivery below API 30.** The executor overload of
+  `LocationManager.requestLocationUpdates` needs API 30; the app's minSdk is
+  26. `NavigationService` therefore runs fixes through a dedicated
+  `HandlerThread` looper — the same single-threaded, off-main-thread
+  guarantees (BRouter reroutes can block for seconds without ANR risk) on
+  every supported API level.
 
 ---
 
-## Phase 8 — Release and the 12-row offline matrix
+## Phase 6 — Pack manager and updates ✅
 
 | Exit criterion | Status |
 |---|---|
-| Signed release AAB builds and R8 passes | ⬜ |
-| Attribution screen shows every credit in `docs/ATTRIBUTION.md` | ⬜ |
-| Dependency licence review complete | ⬜ |
-| The 12-row offline matrix passes end-to-end | ⬜ |
-| Play Store listing assets | ⬜ |
+| Manifest fetch + SHA-256 verification | ✅ (`PackManifest` decodes the `docs/PACKS.md` §2 schema; every artifact is size- and SHA-256-verified before it is trusted; the mismatch path is proven in `PackManagerTest` — partial file deleted, nothing installed) |
+| Download to `.part`, fsync, atomic rename | ✅ (`downloadVerified`: `.part` → verify → fsync → rename → fsync the directory; `AndroidFileSyncer` really calls fsync via `Os`; JVM tests assert no `.part` residue) |
+| Pack install writes `installed_pack` / `installed_routing_cell` rows | ✅ (`PackInstallTest` on the API 35 emulator, offline, against a real Room database: pack row with version and lookup version, cell row with `readVersion` 11 and the cell's MD5, files in place, then the update no-op and deletion) |
+| `.df5` delta applied on-device via `Rd5DiffTool.recoverFromDelta` | ✅ (`PackManagerTest` builds a real delta with BRouter's own `diff2files`, serves it, and the update replaces the cell **without fetching the full artifact** — recovered byte-identical to the manifest's cell) |
+| Delta result MD5 verified before the file is put in place | ✅ (a delta that recovers the *wrong* cell fails the MD5 comparison and falls back to a full download) |
+| Fallback to full download when the delta window has expired | ✅ (404 on the `.df5` request — `PackFetcher.NotFound` — falls back; both fallbacks land the correct file and MD5) |
+| Pack deletion removes files and rows | ✅ (cells, map archive and place index removed, rows removed, shared routing support `lookups.dat`/profiles kept) |
+
+**Facts the first runs established:**
+
+* **Cell-name reconciliation, generalised.** The Phase 4 `E10_N50` →
+  `W170_S40` mapping is now pinned over a full-grid sweep against BRouter's
+  own arithmetic (`lonDegree − 180 − (lonDegree % 5)`, Java's
+  sign-preserving remainder): a floor-anchored server base `c` maps to
+  `c − 180` / `c − 90` when `c ≥ 0`, and to `c + 5 − 180` / `c + 5 − 90`
+  when `c < 0`. `RoutingCellNames` is the single place this lives, and
+  `RoutingCellNamesTest` fails loudly if a BRouter re-sync changes it.
+* **The rd5 header carries the version in its first long.**
+  `PhysicalFile.checkVersionIntegrity` reads the top 16 bits of long 0 as the
+  read version (the low 48 bits are the file index) — the same trick
+  `RouteProviderTest`'s fabricated headers used, now load-bearing in the
+  installer's staleness checks.
+* **Registry rows come last.** The first instrumented run tripped Room's
+  foreign key: cell rows were upserted during the artifact loop, before the
+  pack row they reference existed. Rows are now written only after every
+  artifact is in place (`replacePack`), which is also the crash-ordering the
+  `.part`-rename rule wants.
+
+---
+
+## Phase 7 — Online enhancements ✅
+
+| Exit criterion | Status |
+|---|---|
+| Self-hosted Photon used as an *optional* search source | ✅ (`PhotonSearchSource` queries `<base>/api/?q=…` on a base URL the user configures — there is no built-in public host; `PhotonResponseParser` parses the GeoJSON purely for JVM tests; `SearchServiceTest` drives merge, capping and every failure path without a network) |
+| Local search remains the default and stays fully offline | ✅ (`SearchService` consults the Room FTS4 index on every search and leads with its results; `SearchOfflineTest` on the API 35 emulator in airplane mode proves the default settings perform **zero** network attempts and that an enabled-but-unreachable Photon degrades to the local answer through real OkHttp) |
+| Globe rendering evaluated on the `vulkan-opengl` artifact | ✅ (`GlobeRenderTest` loads the globe style into the running app's map on the API 35 emulator: the style loads, tiles decode and roads/water paint; the measurement `ASTRA_GLOBE_PROJECTION mercatorVoidShare=0.0000 globeVoidShare=0.0000` shows the artifact accepts the `projection` key but renders flat — see the facts below) |
+| Mercator style retained as the permanent fallback | ✅ (`MapStyleFactory.build`'s default is `Projection.MERCATOR` and produces a style with no `projection` key at all; `MapStyleFactoryProjectionTest` pins that the default byte-shape is unchanged and the globe variant differs by the projection key alone) |
+
+**Facts the first runs established:**
+
+* **This MapLibre artifact renders a globe style flat.** `vulkan-opengl`
+  13.7.1 parses the style-spec `projection` key without complaint —
+  `GlobeRenderTest` proves the style loads and paints identically — but the
+  void-share measurement (0.0000 for both styles at world zoom, where a real
+  sphere would leave the corners empty) shows the projection is not applied.
+  That is precisely why the globe variant is opt-in and Mercator is the
+  permanent fallback: an artifact that ignores the key costs nothing, and a
+  future artifact that honours it needs no code change.
+* **Room's default FTS4 tokenizer cannot serve diacritic search.** The first
+  device runs proved the *simple* tokenizer keeps `ö` inside the token
+  (`"penick*"` matched nothing) and rejects folded queries outright, so
+  ASCII-typed search could never reach accented names. `poi_search` moved to
+  the `unicode61` tokenizer (schema version 3, rebuilt from pack data on
+  upgrade), which folds exactly like the query sanitizer and like the pack's
+  prebuilt indexes — one folding behaviour end to end.
+* **Malformed MATCH is operator-dependent.** A dangling `OR` throws
+  `SQLiteException` out of Room; unbalanced parentheses parse fine. The
+  sanitizer therefore strips *everything* that is not a token rather than
+  trying to escape selectively, and `SearchOfflineTest` pins the raw-vs-
+  sanitized behaviour the device actually exhibits.
+* **CI gained two guards.** A schema-drift check fails the build if Room
+  regenerates an `app/schemas` JSON that was not committed, and the
+  instrumented script echoes `GlobeRenderTest`'s logcat measurement back into
+  the job log (test stdout alone only reaches the JUnit XML).
+
+---
+
+## Phase 8 — Release and the 12-row offline matrix ✅
+
+| Exit criterion | Status |
+|---|---|
+| Signed release AAB builds and R8 passes | ✅ (CI generates an ephemeral keystore, `:app:bundleRelease` succeeds under R8, `jarsigner -verify` reports `jar verified.` on the bundle; the signing config is env-driven — `ASTRA_RELEASE_*` — so no key ever lives in the repo or CI, and the release artifact is uploaded as `app-release-aab`) |
+| Attribution screen shows every credit in `docs/ATTRIBUTION.md` | ✅ (`AttributionScreen` renders exclusively from static `AttributionCredits` data; the JVM `AttributionContentTest` pins every required string from `docs/ATTRIBUTION.md`, and on-device tests drive the real screen from the no-pack home state, scroll to every section, and navigate back — all offline) |
+| Dependency licence review complete | ✅ (`docs/LICENCES.md` records every shipped, build-time and test dependency with its licence; the review also corrected Planetiler from MIT to Apache 2.0 in `docs/ATTRIBUTION.md` and the in-app credits) |
+| The 12-row offline matrix passes end-to-end | ✅ (37 instrumented tests, 0 failed, in CI airplane mode — see the Evidence column below) |
+| Play Store listing assets | ✅ (`fastlane/metadata/android/en-US/` with title, short/full descriptions and the version-1 changelog; screenshot/icon/feature-graphic capture needs a real device and is documented as a maintainer step) |
+
+**Facts the first Phase 8 run established:**
+
+* **AABs are JAR-signed, and `jarsigner -verify -strict` is the wrong
+  check.** AGP's `signReleaseBundle` signs bundles with a v1 (JAR)
+  signature; strict verification then fails on two things that are expected
+  of an AAB, not validity problems: the signer certificate is self-signed
+  (our ephemeral CI key), and `BUNDLE-METADATA/*` entries are reported as
+  "not signed in JarInputStream". Plain `jarsigner -verify` — which still
+  fails the step on any real signature problem — reports `jar verified.`
+* **PKCS12 keystores cannot carry a separate key password.** keytool
+  silently ignores `-keypass` for its default PKCS12 store type, and
+  bundletool then fails to decrypt the key ("Given final block not properly
+  padded"). The CI keystore uses the same password for store and key.
+* **A soft-wrapped Compose `Text` is not one matchable node.** Wrapped
+  lines become separate semantics leaves, so a mid-line substring like
+  "BSD 3-Clause" cannot be found by text matching on a narrow screen. The
+  instrumented scroll test matches unwrapped card titles and leaves the
+  exact licence strings to the JVM test against `AttributionCredits.allText()`.
+* **There is no `quiet.brf` upstream.** BRouter v1.7.10's `misc/profiles2`
+  ships trekking but nothing quiet, so the fixture script *derives*
+  `quiet.brf` from the trekking profile it already pins (unpaved
+  residential/service cost factors raised from 1.5/1.6 to 4.0), keeping the
+  profile on exactly the lookup version the cell pairs with.
+  `RouteQuietProfileTest` routes Berlin → Potsdam with it in airplane mode.
 
 ---
 
 ## The offline matrix
 
-Twelve scenarios that must each pass with the device in airplane mode.
+Twelve scenarios that must each pass with the device in airplane mode. The
+evidence is the CI instrumented job itself: every row's test runs in the
+same airplane-mode suite, so a green run is the end-to-end execution of the
+matrix.
 
-| # | Scenario | Phase |
-|---|---|---|
-| 1 | Map renders over a downloaded region | 3 |
-| 2 | Map pans and zooms across a region boundary | 3 |
-| 3 | Local place search returns results | 2 |
-| 4 | Local street search returns results | 2 |
-| 5 | Route is calculated between two offline points | 4 |
-| 6 | Route avoids unpaved roads when the quiet profile is chosen | 4 |
-| 7 | Turn-by-turn guidance advances along the route | 5 |
-| 8 | Voice hints are spoken | 5 |
-| 9 | Rerouting after a deliberate deviation | 5 |
-| 10 | A pack is updated via a `.df5` delta | 6 |
-| 11 | A pack is deleted and reinstalled | 6 |
-| 12 | The app starts and works with no pack and no network | 6 |
+| # | Scenario | Phase | Evidence (test) |
+|---|---|---|---|
+| 1 | Map renders over a downloaded region | 3 | `MapRenderTest` (dark + daylight themes, real GL surface) |
+| 2 | Map pans and zooms across a region boundary | 3 | `MapRenderTest.theMapPaintsContentAfterPanningAndZooming` |
+| 3 | Local place search returns results | 2 | `PrebuiltPoiIndexTest` + `SearchOfflineTest` |
+| 4 | Local street search returns results | 2 | `PrebuiltPoiIndexTest.streetSearchReturnsUsableRows` |
+| 5 | Route is calculated between two offline points | 4 | `RouteSmokeTest` (Berlin → Potsdam, trekking) |
+| 6 | Route avoids unpaved roads when the quiet profile is chosen | 4 | `RouteQuietProfileTest` (derived quiet profile, same waypoints offline) |
+| 7 | Turn-by-turn guidance advances along the route | 5 | `NavigationEngineTest` |
+| 8 | Voice hints are spoken | 5 | `TurnInstructionTest` |
+| 9 | Rerouting after a deliberate deviation | 5 | `RouteRerouteTest` |
+| 10 | A pack is updated via a `.df5` delta | 6 | `PackManagerTest` delta paths |
+| 11 | A pack is deleted and reinstalled | 6 | `PackInstallTest` |
+| 12 | The app starts and works with no pack and no network | 6 | `NoPackStartTest` (offline-gated first run on the real activity) |

@@ -83,7 +83,7 @@ public final class RoutingContext {
 
   public AreaInfo ai;
 
-  private void setModel(String className) {
+  public void setModel(String className) {
     if (className == null) {
       pm = new StdModel();
     } else {

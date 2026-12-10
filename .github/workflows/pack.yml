@@ -1,0 +1,144 @@
+name: Pack build
+
+# Builds the first regional pack (astra-de-01, Berlin) end to end and
+# publishes it as a GitHub Release — the distribution channel PACKS.md
+# section 6 names. Run manually (workflow_dispatch) so a pack ships when a
+# maintainer decides to, with a version input that keeps pack IDs stable.
+#
+# The pipeline mirrors what the tests already prove:
+#   - tiles: planetiler over schemas/astra_schema.yml (the CI-verified profile)
+#   - places: tools/build_poi_index.py (the same builder that made the fixture)
+#   - routing: the pinned E10_N50 cell + lookups + profiles from
+#     scripts/fetch-routing-fixture.sh
+# and every artifact is content-addressed in the manifest by
+# tools/build-pack-manifest.py, so the app verifies exactly what was built.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Pack version (semver; the release tag is <pack-id>-<version>)
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+env:
+  JAVA_VERSION: '21'
+  PACK_ID: astra-de-01
+  BBOX: 13.08283,52.33446,13.762245,52.6783
+  SCHEMA_VERSION: '1.0.0'
+
+jobs:
+  build-pack:
+    name: Build + publish astra-de-01
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Install pyosmium for the place-index builder
+        run: pip install osmium
+
+      - name: Download planetiler
+        run: |
+          set -euo pipefail
+          mkdir -p tools/bin
+          curl -fsSL -o tools/bin/planetiler.jar \
+            https://github.com/onthegomap/planetiler/releases/download/v0.10.2/planetiler.jar
+          expected="$(awk '{print $1}' schemas/planetiler.sha256)"
+          actual="$(sha256sum tools/bin/planetiler.jar | awk '{print $1}')"
+          if [ "$expected" != "$actual" ]; then
+            echo "::error title=planetiler.jar checksum mismatch::expected $expected, got $actual"
+            exit 1
+          fi
+
+      - name: Download the Berlin OSM extract
+        id: osm
+        run: |
+          set -euo pipefail
+          URL=https://download.geofabrik.de/europe/germany/berlin-latest.osm.pbf
+          curl -fSL --retry 3 -o berlin.osm.pbf "$URL"
+          # The extract's Last-Modified is its OSM cut-off date; the manifest
+          # records it so an install can show how fresh its data is.
+          BUILD_DATE="$(curl -fsSI "$URL" | tr -d '\r' | awk 'tolower($1)=="last-modified:"{print $2,$3,$4}' | xargs -I{} date -u -d '{}' +%F || true)"
+          echo "build_date=${BUILD_DATE:-$(date -u +%F)}" >> "$GITHUB_OUTPUT"
+          du -h berlin.osm.pbf
+
+      - name: Build the map tiles
+        run: |
+          set -euo pipefail
+          java -jar tools/bin/planetiler.jar generate-custom \
+            --schema=schemas/astra_schema.yml \
+            --osm_path=berlin.osm.pbf \
+            --bounds=${{ env.BBOX }} \
+            --maxzoom=14 --render_maxzoom=14 \
+            --output=astra-de-01.pmtiles
+          du -h astra-de-01.pmtiles
+
+      - name: Build the place index
+        run: |
+          set -euo pipefail
+          python3 tools/build_poi_index.py \
+            --pbf berlin.osm.pbf \
+            --out astra-de-01.poi.db
+          python3 tools/build_poi_index.py --verify astra-de-01.poi.db
+          du -h astra-de-01.poi.db
+
+      - name: Fetch the routing cell, lookups and profiles
+        run: bash scripts/fetch-routing-fixture.sh fixtures/pack
+
+      - name: Build the manifest
+        run: |
+          set -euo pipefail
+          VERSION="${{ github.event.inputs.version }}"
+          TAG="${{ env.PACK_ID }}-$VERSION"
+          python3 tools/build-pack-manifest.py \
+            --pack-id "${{ env.PACK_ID }}" \
+            --version "$VERSION" \
+            --schema-version "${{ env.SCHEMA_VERSION }}" \
+            --osm-build-date "${{ steps.osm.outputs.build_date }}" \
+            --bbox "${{ env.BBOX }}" \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/$TAG" \
+            --tiles astra-de-01.pmtiles \
+            --poi astra-de-01.poi.db \
+            --cell "E10_N50:fixtures/pack/segments/W170_S40.rd5" \
+            --lookups fixtures/pack/profiles/lookups.dat \
+            --profile fixtures/pack/profiles/trekking.brf \
+            --profile fixtures/pack/profiles/quiet.brf \
+            --out "astra-de-01-$VERSION.manifest.json"
+          python3 -m json.tool "astra-de-01-$VERSION.manifest.json"
+
+      - name: Publish the pack release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ github.event.inputs.version }}"
+          TAG="${{ env.PACK_ID }}-$VERSION"
+          cp astra-de-01.pmtiles "astra-de-01-$VERSION.pmtiles"
+          cp astra-de-01.poi.db "astra-de-01-$VERSION.poi.db"
+          cp fixtures/pack/segments/W170_S40.rd5 "E10_N50.rd5"
+          cp fixtures/pack/profiles/lookups.dat lookups.dat
+          cp fixtures/pack/profiles/trekking.brf trekking.brf
+          cp fixtures/pack/profiles/quiet.brf quiet.brf
+          gh release create "$TAG" \
+            --repo "${{ github.repository }}" \
+            --target "$GITHUB_SHA" \
+            --title "Regional pack: astra-de-01 $VERSION (Berlin)" \
+            --notes "Regional pack for Berlin per docs/PACKS.md. Install by pasting the manifest URL into the app's Install-a-pack field: https://github.com/${{ github.repository }}/releases/download/$TAG/astra-de-01-$VERSION.manifest.json" \
+            --latest=false \
+            "astra-de-01-$VERSION.pmtiles" \
+            "astra-de-01-$VERSION.poi.db" \
+            "E10_N50.rd5" \
+            "lookups.dat" \
+            "trekking.brf" \
+            "quiet.brf" \
+            "astra-de-01-$VERSION.manifest.json"
+          echo "Manifest URL: https://github.com/${{ github.repository }}/releases/download/$TAG/astra-de-01-$VERSION.manifest.json"

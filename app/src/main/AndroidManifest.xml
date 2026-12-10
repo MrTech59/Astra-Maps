@@ -45,6 +45,16 @@
             </intent-filter>
         </activity>
 
+        <!--
+            Navigation runs as a location-type foreground service: a visible,
+            ongoing notification is what allows location use with the screen
+            off, and is why ACCESS_BACKGROUND_LOCATION stays unrequested.
+        -->
+        <service
+            android:name=".navigation.NavigationService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
     </application>
 
 </manifest>

@@ -62,7 +62,8 @@ content-addressed by SHA-256.
       "size": 125081401,
       "sha256": "…",
       "cells": ["E10_N50"],
-      "read_version": 11
+      "read_version": 11,
+      "md5": "…"
     },
     {
       "id": "lookups",
@@ -162,8 +163,12 @@ btools.mapaccess.Rd5DiffTool.recoverFromDelta(
     installedRd5, diffFile, outputRd5, progressListener);
 ```
 
-The result's MD5 is then compared against the expected new MD5 before the file
-is put into place.
+The result's MD5 is then compared against the `md5` the manifest carries for
+the cell (the manifest's SHA-256 describes the same full cell, so a recovered
+file that is byte-identical to it passes both) before the file is put into
+place. A delta is only attempted when the installed cell's MD5 is known; any
+other outcome — 404 on the delta, unreadable input, MD5 drift — falls back to
+a full download of the artifact.
 
 **Limits:**
 

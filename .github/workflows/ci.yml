@@ -40,11 +40,112 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      # Gradle signs the debug APK with ~/.android/debug.keystore, generating
+      # it on first use. A fresh runner would mint a new key every run, and
+      # Android refuses a same-app-different-signature update with a bare
+      # "App not installed" - so the debug keystore persists across runs under
+      # a fixed cache key, keeping consecutive CI debug builds installable
+      # over each other. (The release AAB's keystore stays ephemeral by
+      # design - see that step below.)
+      - name: Restore the debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: astra-debug-keystore-v1
+
       - name: Compile + unit test
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest :third_party:brouter:build
 
+      # Room regenerates its exported schema JSONs on every build, and they are
+      # committed under app/schemas. A schema edit without its committed JSON
+      # would leave the next local build regenerating a file nobody reviewed,
+      # so a diff here fails the build instead of passing silently.
+      - name: Room schemas are committed
+        run: |
+          if ! git diff --quiet -- app/schemas; then
+            git status --short -- app/schemas
+            echo "::error title=Room schema drift::a schema JSON changed during the build — commit the regenerated file under app/schemas"
+            exit 1
+          fi
+
       - name: Lint
         run: ./gradlew --no-daemon :app:lintDebug
+
+      # Phase 4 exit criterion, made executable: the release build runs R8,
+      # and the BRouter classes the routing layer needs — the reflectively
+      # instantiated path models and the delta tool Phase 6 calls — must
+      # survive shrinking with their names and constructors intact.
+      - name: Build release (R8)
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: R8 keeps the BRouter classes routing needs
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release-unsigned.apk
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          for cls in btools.router.StdModel btools.router.KinematicModel btools.mapaccess.Rd5DiffTool; do
+            if ! "$APKANALYZER" dex packages "$APK" | grep -q "$cls"; then
+              echo "::error title=R8 keep check::$cls was stripped from the release dex"
+              exit 1
+            fi
+            echo "kept in release dex: $cls"
+          done
+
+      - name: The merged manifest never requests background location
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          PERMISSIONS=$("$APKANALYZER" manifest permissions "$APK")
+          echo "$PERMISSIONS"
+          if echo "$PERMISSIONS" | grep -q 'ACCESS_BACKGROUND_LOCATION'; then
+            echo "::error title=Location permissions::merged manifest contains ACCESS_BACKGROUND_LOCATION"
+            exit 1
+          fi
+
+      # Phase 8's signed-AAB criterion. The keystore is generated *ephemerally*
+      # in the job: the point is to prove the release pipeline produces a
+      # signed, R8-processed bundle end to end, not to hold the Play upload
+      # key. The real key is injected on a release machine via the same four
+      # ASTRA_RELEASE_* variables; what CI never does is keep a key.
+      - name: Build signed release AAB
+        run: |
+          set -euo pipefail
+          KS=build/ci-release.keystore
+          mkdir -p build
+          # PKCS12 (keytool's default) does not support a key password
+          # different from the store password - keytool silently ignores
+          # -keypass, and bundletool then fails to decrypt the key. Use the
+          # same password for both, and say -storetype PKCS12 explicitly.
+          keytool -genkeypair -v -keystore "$KS" -storetype PKCS12 \
+            -storepass astra-ci-store -keypass astra-ci-store \
+            -alias astra-ci -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=Astra CI,O=Astra Maps,C=DE"
+          ASTRA_RELEASE_KEYSTORE="$KS" \
+          ASTRA_RELEASE_STORE_PASSWORD=astra-ci-store \
+          ASTRA_RELEASE_KEY_ALIAS=astra-ci \
+          ASTRA_RELEASE_KEY_PASSWORD=astra-ci-store \
+            ./gradlew --no-daemon :app:bundleRelease
+
+      - name: The release AAB is signed
+        run: |
+          set -euo pipefail
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          test -f "$AAB"
+          # bundles are JAR-signed (v1) by AGP's signReleaseBundle, so
+          # `jarsigner -verify` is the right check. Strict mode is not: it
+          # refuses self-signed certificates (our ephemeral CI key) and flags
+          # BUNDLE-METADATA entries as unsigned in the JarInputStream view,
+          # both of which are expected for an AAB, not validity problems.
+          jarsigner -verify "$AAB" | tee /dev/stderr | grep -q 'jar verified'
+          echo "release AAB is signed: $AAB"
+
+      - name: Upload release AAB
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-release-aab
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
@@ -111,6 +212,21 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+
+      # The Phase 4 route smoke test routes Berlin → Potsdam over the real
+      # E10_N50 graph cell. The cell is 119 MB and uncommitted, so it is
+      # fetched (and cached) here and the offline-gate script pushes it to the
+      # emulator before the radios go down.
+      - name: Restore routing fixture
+        id: routing-fixture
+        uses: actions/cache@v4
+        with:
+          path: fixtures/routing
+          key: astra-routing-e10n50-v3
+
+      - name: Download routing fixture
+        if: steps.routing-fixture.outputs.cache-hit != 'true'
+        run: bash scripts/fetch-routing-fixture.sh
 
       # This is the proof that Android's bundled SQLite has FTS4 and lacks
       # FTS5: the local POI index is built on FTS4 because FTS5 is absent from

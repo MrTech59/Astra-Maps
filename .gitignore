@@ -43,6 +43,12 @@ lookups.dat
 !app/src/androidTest/assets/*.db
 !app/src/androidTest/assets/*.pmtiles
 
+# ...except the over-the-air install fixture: a few placeholder bytes plus
+# its manifest, served from the repo so the in-app install flow can be
+# driven against a real URL.
+!fixtures/ota-test/*.db
+!fixtures/ota-test/*.pmtiles
+
 # planetiler working dirs
 planetiler-cache/
 

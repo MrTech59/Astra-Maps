@@ -1,0 +1,25 @@
+Astra Maps is offline-first cycling navigation: you download a region once, and after that the map, the place index and the routing engine all work with no network connection at all.
+
+MAP
+- Vector maps rendered from a regional pack you download once and keep on the device.
+- Dark and daylight themes, styled for readability on a handlebar.
+
+SEARCH
+- Local place and street search runs against an index bundled inside the pack, entirely offline.
+- Optional online place search (your own self-hosted Photon instance) can be enabled in settings, and is off by default. If it is unreachable, search quietly falls back to the local index.
+
+ROUTING
+- Turn-by-turn cycling routes computed on the device by the BRouter engine — no route server, no account.
+- Trekking profile avoids car traffic; a quiet profile avoids unpaved roads.
+- Voice guidance speaks the turns, and rerouting kicks in when you leave the route.
+
+PRIVACY
+- No account, no analytics, no tracking SDKs.
+- The only network traffic Astra Maps ever makes is downloading packs (hosted on GitHub Releases) and — only if you explicitly enable it — queries to your own Photon server.
+- Astra Maps never requests tiles from openstreetmap.org servers.
+
+ATTRIBUTION
+- Map, place and routing data \u00a9 OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright). Source extracts from Geofabrik.
+- Every credit is shown in the app: open "About & attribution" from the home screen.
+
+Astra Maps is free software. Ride offline.

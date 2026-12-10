@@ -136,6 +136,68 @@ class PrebuiltPoiIndexTest {
         }
     }
 
+    /**
+     * Matrix row 4: local street search returns results offline.
+     *
+     * Streets have no single point — only the bounding box of everything
+     * tagged with the name — so "usable" here means the FTS match finds the
+     * row and its extent is a sane box. The join is on `rowid` because
+     * `street` keys on the name itself rather than an id column.
+     */
+    @Test
+    fun streetSearchReturnsUsableRows() {
+        val (name, token) = firstSearchableStreet()
+
+        data class StreetHit(
+            val name: String,
+            val streetClass: String?,
+            val minLat: Double,
+            val maxLat: Double,
+            val minLon: Double,
+            val maxLon: Double,
+        )
+
+        val hits = mutableListOf<StreetHit>()
+        db.rawQuery(
+            """
+            SELECT s.name, s.class, s.minlat, s.maxlat, s.minlon, s.maxlon
+            FROM street_fts f
+            JOIN street s ON s.rowid = f.rowid
+            WHERE street_fts MATCH ?
+            ORDER BY s.name
+            LIMIT 5
+            """.trimIndent(),
+            arrayOf("${token.lowercase()}*"),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                hits += StreetHit(
+                    name = cursor.getString(0),
+                    streetClass = if (cursor.isNull(1)) null else cursor.getString(1),
+                    minLat = cursor.getDouble(2),
+                    maxLat = cursor.getDouble(3),
+                    minLon = cursor.getDouble(4),
+                    maxLon = cursor.getDouble(5),
+                )
+            }
+        }
+
+        assertTrue("MATCH '${token.lowercase()}*' returned no streets", hits.isNotEmpty())
+        assertTrue(
+            "'$name' should be among the hits for '${token.lowercase()}*'",
+            hits.any { it.name == name },
+        )
+        for (hit in hits) {
+            assertTrue(
+                "'${hit.name}' has an inverted bounding box (${hit.minLat}..${hit.maxLat})",
+                hit.minLat <= hit.maxLat,
+            )
+            assertTrue(
+                "'${hit.name}' has an inverted bounding box (${hit.minLon}..${hit.maxLon})",
+                hit.minLon <= hit.maxLon,
+            )
+        }
+    }
+
     @Test
     fun diacriticsFoldSoAsciiTypingStillMatches() {
         val placeName = firstNonAsciiPlaceName()
@@ -244,6 +306,16 @@ class PrebuiltPoiIndexTest {
                 if (token != null) return@use name to token
             }
             throw AssertionError("fixture has no named POI with a four-letter token")
+        }
+
+    private fun firstSearchableStreet(): Pair<String, String> =
+        db.rawQuery("SELECT name FROM street WHERE name <> '' ORDER BY name", null).use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(0)
+                val token = firstLetterRun(name)
+                if (token != null) return@use name to token
+            }
+            throw AssertionError("fixture has no named street with a four-letter token")
         }
 
     private fun mostCommonKind(): String =

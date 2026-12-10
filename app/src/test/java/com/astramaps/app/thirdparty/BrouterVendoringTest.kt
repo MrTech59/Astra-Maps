@@ -77,16 +77,18 @@ class BrouterVendoringTest {
     }
 
     @Test
-    fun `routing context exposes the model selection hook we plan to patch`() {
+    fun `routing context exposes the patched public model selection hook`() {
         // `RoutingContext.setModel(String)` is private upstream and is reached
-        // from `expctxGlobal._modelClass`. The Phase 4 plan is to make it
-        // selectable programmatically; this test pins the current shape so
-        // the patch cannot silently break against a future re-sync.
+        // from `expctxGlobal._modelClass`. The Phase 4 patch makes it public
+        // so `RouteProvider` can select the path model programmatically; this
+        // test pins the patched shape so neither a re-sync that reverts it nor
+        // an upstream signature change can pass silently.
         val method = Class.forName("btools.router.RoutingContext")
-            .getDeclaredMethod("setModel", String::class.java)
+            .getMethod("setModel", String::class.java)
+        assertEquals(Void.TYPE, method.returnType)
         assertTrue(
-            "expected setModel to be private upstream",
-            Modifier.isPrivate(method.modifiers),
+            "the local setModel patch must keep the method public",
+            Modifier.isPublic(method.modifiers),
         )
     }
 
