@@ -1,0 +1,26 @@
+{
+  "pack_id": "astra-test",
+  "version": "0.0.1",
+  "schema_version": "1.0.0",
+  "osm_build_date": "2026-12-09",
+  "bbox": [
+    13.3,
+    52.46,
+    13.42,
+    52.53
+  ],
+  "artifacts": [
+    {
+      "id": "map",
+      "url": "https://raw.githubusercontent.com/MrTech59/Astra-Maps/vibe/phase4-brouter-routing-395fa2/fixtures/ota-test/astra-test-0.0.1.pmtiles",
+      "size": 35,
+      "sha256": "0eae20f0c53087256ed8ecf28317eb847b2f6dae24ada16cf15afa9118916b78"
+    },
+    {
+      "id": "poi",
+      "url": "https://raw.githubusercontent.com/MrTech59/Astra-Maps/vibe/phase4-brouter-routing-395fa2/fixtures/ota-test/astra-test-0.0.1.poi.db",
+      "size": 31,
+      "sha256": "890715db14c83d1e08128e1bde2940df34d7ce53cd23c70bc78c132e786dcef8"
+    }
+  ]
+}
