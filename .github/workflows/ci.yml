@@ -40,6 +40,19 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      # Gradle signs the debug APK with ~/.android/debug.keystore, generating
+      # it on first use. A fresh runner would mint a new key every run, and
+      # Android refuses a same-app-different-signature update with a bare
+      # "App not installed" - so the debug keystore persists across runs under
+      # a fixed cache key, keeping consecutive CI debug builds installable
+      # over each other. (The release AAB's keystore stays ephemeral by
+      # design - see that step below.)
+      - name: Restore the debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: astra-debug-keystore-v1
+
       - name: Compile + unit test
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:testDebugUnitTest :third_party:brouter:build
 
