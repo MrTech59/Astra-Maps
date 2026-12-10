@@ -31,12 +31,26 @@ UPSTREAM="https://raw.githubusercontent.com/abrensch/brouter/v1.7.10/misc/profil
 # The cell on disk must be named the way BRouter 1.7.10 derives it at
 # runtime: NodesCache.fileForSegment anchors the 5-degree grid at -180/-90,
 # so the cell covering 10-15E / 50-55N ("E10_N50" in the pack manifest and
-# on the download service) is looked up as W170_S40.rd5. The server is
-# tried under the derived name first; if only the legacy name exists, the
-# download is renamed — the content is the cell's 25 tiles either way, the
-# name is only the lookup key.
-CELL_NAME="W170_S40"
-LEGACY_NAME="E10_N50"
+# on the download service) is looked up as W170_S40.rd5. The segments4
+# server stores cells under their server names, so the download is renamed
+# to the derived disk name — the content is the cell's 25 tiles either way,
+# the name is only the lookup key.
+#
+# $2 is the cell's *server* name (default E10_N50, the Berlin cell the
+# instrumented suite routes with); the disk name is derived with exactly
+# the formula the app's RoutingCellNames pins (lonBase >= 0 → base-180,
+# else base+5-180; same +5 correction for southern latitudes).
+SERVER_CELL="${2:-E10_N50}"
+CELL_NAME="$(python3 -c "
+import sys
+lon, lat = sys.argv[1].split('_')
+lon_base = int(lon[1:]) * (1 if lon[0] in 'EN' else -1)
+lat_base = int(lat[1:]) * (1 if lat[0] in 'EN' else -1)
+disk_lon = lon_base - 180 if lon_base >= 0 else lon_base + 5 - 180
+disk_lat = lat_base - 90 if lat_base >= 0 else lat_base + 5 - 90
+print(('E' if disk_lon >= 0 else 'W') + str(abs(disk_lon)) + '_' +
+      ('N' if disk_lat >= 0 else 'S') + str(abs(disk_lat)))
+" "$SERVER_CELL")"
 
 check_fixture() {
     [ "$(stat -c %s "$DEST/segments/$CELL_NAME.rd5" 2>/dev/null || echo 0)" -ge 100000000 ] || return 1
@@ -52,15 +66,8 @@ if check_fixture; then
     exit 0
 fi
 
-echo "Downloading $CELL_NAME.rd5 (119 MB, this is the slow part)..."
-if curl -fSL --retry 3 -o "$DEST/segments/$CELL_NAME.rd5" "$SEGMENTS_BASE/$CELL_NAME.rd5"; then
-    echo "Server serves the cell under the derived name."
-else
-    echo "Falling back to the legacy name $LEGACY_NAME.rd5 and renaming..."
-    rm -f "$DEST/segments/$CELL_NAME.rd5"
-    curl -fSL --retry 3 -o "$DEST/segments/$LEGACY_NAME.rd5" "$SEGMENTS_BASE/$LEGACY_NAME.rd5"
-    mv "$DEST/segments/$LEGACY_NAME.rd5" "$DEST/segments/$CELL_NAME.rd5"
-fi
+echo "Downloading $SERVER_CELL.rd5 as $CELL_NAME.rd5 (this is the slow part)..."
+curl -fSL --retry 3 -o "$DEST/segments/$CELL_NAME.rd5" "$SEGMENTS_BASE/$SERVER_CELL.rd5"
 
 echo "Downloading lookups.dat..."
 curl -fSL --retry 3 -o "$DEST/profiles/lookups.dat" "$UPSTREAM/lookups.dat"
