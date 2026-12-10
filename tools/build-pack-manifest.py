@@ -86,6 +86,7 @@ def main():
                         help="routing cell, e.g. E10_N50:W170_S40.rd5")
     parser.add_argument("--lookups", required=True)
     parser.add_argument("--profile", action="append", default=[],
+                        dest="profiles", metavar="FILE",
                         help="a .brf profile; repeatable")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
