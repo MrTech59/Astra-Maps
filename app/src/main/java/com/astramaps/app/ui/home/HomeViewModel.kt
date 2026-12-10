@@ -36,9 +36,17 @@ class HomeViewModel(
      *
      * Scanning the packs directories touches the filesystem, so it happens on
      * the IO dispatcher inside [PackLocator] rather than during composition.
+     * With several regions installed the map shows the one selected (or the
+     * first) until the user picks another row on the home panel.
      */
     private val _mapPack = MutableStateFlow<LocalPack?>(null)
     val mapPack: StateFlow<LocalPack?> = _mapPack.asStateFlow()
+
+    /** The pack id whose archive the map currently draws, when known. */
+    private val _activePackId = MutableStateFlow<String?>(null)
+    val activePackId: StateFlow<String?> = _activePackId.asStateFlow()
+
+    private var packsOnDisk: List<LocalPack> = emptyList()
 
     /** Lifecycle of one user-initiated pack install. */
     sealed interface InstallState {
@@ -52,7 +60,29 @@ class HomeViewModel(
     val installState: StateFlow<InstallState> = _installState.asStateFlow()
 
     init {
-        viewModelScope.launch { _mapPack.value = packLocator.find() }
+        viewModelScope.launch { refreshPacks() }
+    }
+
+    /**
+     * Re-scans the packs directories and re-points the map at the active
+     * selection, or at the first openable pack when there is none yet.
+     */
+    private suspend fun refreshPacks() {
+        packsOnDisk = packLocator.findAll()
+        _mapPack.value = packsOnDisk.firstOrNull { it.file.name == "${_activePackId.value}.pmtiles" }
+            ?: packsOnDisk.firstOrNull()
+        _activePackId.value = _mapPack.value?.file?.name?.removeSuffix(".pmtiles")
+    }
+
+    /**
+     * Draws a different installed region. A pack id without a readable
+     * archive falls back to the current map rather than blanking it.
+     */
+    fun selectPack(packId: String) {
+        _activePackId.value = packId
+        _mapPack.value = packsOnDisk.firstOrNull { it.file.name == "$packId.pmtiles" }
+            ?: packsOnDisk.firstOrNull()
+        _activePackId.value = _mapPack.value?.file?.name?.removeSuffix(".pmtiles")
     }
 
     /**
@@ -75,7 +105,7 @@ class HomeViewModel(
                 val manifest = packManager.fetchManifest(manifestUrl)
                 _installState.value = InstallState.Installing(manifest.packId)
                 packManager.install(manifest)
-                _mapPack.value = packLocator.find()
+                refreshPacks()
                 _installState.value = InstallState.Idle
             } catch (t: Throwable) {
                 _installState.value = InstallState.Failure(t.message ?: t.javaClass.simpleName)

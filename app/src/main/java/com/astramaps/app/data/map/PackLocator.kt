@@ -43,10 +43,22 @@ class PackLocator(private val context: Context) {
     /** I/O, so callers use this from a background dispatcher. */
     suspend fun find(): LocalPack? = withContext(Dispatchers.IO) { scan() }
 
+    /** I/O variant of [findAll], so callers use this from a background dispatcher. */
+    suspend fun findAll(): List<LocalPack> = withContext(Dispatchers.IO) { scanAll() }
+
     /** Blocking variant, for tests and background threads. */
-    fun scan(): LocalPack? =
+    fun scan(): LocalPack? = scanAll().firstOrNull()
+
+    /**
+     * Every openable pack, in the deterministic candidate order.
+     *
+     * The map shows one of these at a time; with several regions installed the
+     * first (alphabetically) is the default, and the home panel's pack rows
+     * switch between the rest.
+     */
+    fun scanAll(): List<LocalPack> =
         candidates()
-            .firstNotNullOfOrNull { file ->
+            .mapNotNull { file ->
                 runCatching { PmtilesArchive.open(file) }.fold(
                     onSuccess = { archive -> archive.use { LocalPack(file, it.header) } },
                     onFailure = { error ->

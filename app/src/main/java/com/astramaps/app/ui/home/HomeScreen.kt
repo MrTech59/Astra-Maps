@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,8 +46,10 @@ fun HomeScreen(
     installedPackIds: List<String> = emptyList(),
     mapPack: LocalPack? = null,
     darkTheme: Boolean = false,
+    activePackId: String? = null,
     installState: HomeViewModel.InstallState = HomeViewModel.InstallState.Idle,
     onInstallPack: (String) -> Unit = {},
+    onSelectPack: (String) -> Unit = {},
 ) {
     var showAttribution by rememberSaveable { mutableStateOf(false) }
     if (showAttribution) {
@@ -54,19 +57,29 @@ fun HomeScreen(
         return
     }
 
-    if (mapPack != null) {
+    // The map is the app once a pack exists, but the pack panel must stay
+    // reachable: installing a second region is done there, and so is seeing
+    // which region the map currently draws.
+    var showPackPanel by rememberSaveable { mutableStateOf(false) }
+    if (mapPack != null && !showPackPanel) {
         Box(modifier = modifier.fillMaxSize()) {
             MapSurface(
                 pack = mapPack,
                 darkTheme = darkTheme,
                 modifier = Modifier.fillMaxSize(),
             )
-            AboutButton(
-                onClick = { showAttribution = true },
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(8.dp),
-            )
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OverlayButton("Packs", onClick = { showPackPanel = true })
+                AboutButton(
+                    onClick = { showAttribution = true },
+                    modifier = Modifier,
+                )
+            }
         }
         return
     }
@@ -86,6 +99,16 @@ fun HomeScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
+            }
+            if (mapPack != null) {
+                item {
+                    Button(
+                        onClick = { showPackPanel = false },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Back to map")
+                    }
+                }
             }
             item {
                 Text(
@@ -133,9 +156,17 @@ fun HomeScreen(
             }
 
             items(installedPackIds) { packId ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                val active = packId == activePackId
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = mapPack != null) {
+                            onSelectPack(packId)
+                            showPackPanel = false
+                        },
+                ) {
                     Text(
-                        text = packId,
+                        text = if (active) "$packId  \u00b7  on the map" else packId,
                         modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -221,6 +252,28 @@ private fun InstallPackCard(
                 Text("Install pack")
             }
         }
+    }
+}
+
+/**
+ * The map-overlay way into the pack panel: the panel is where a second region
+ * gets installed and where the map's active region is switched.
+ */
+@Composable
+private fun OverlayButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(4.dp),
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(
+                horizontal = 12.dp,
+                vertical = 8.dp,
+            ),
+        )
     }
 }
 
