@@ -97,7 +97,13 @@ class PackPanelTest {
         waitUntilExists(hasText("Data"))
 
         composeRule.onNodeWithContentDescription("Back").performClick()
-        waitUntilExists(hasText("Back to map"))
+
+        // Same rule as AttributionScreenTest: the panel kept its scroll
+        // position under the overlay, so scroll before asserting instead of
+        // waiting for a node that may be above the viewport.
+        composeRule.onNodeWithTag("home_panel")
+            .performScrollToNode(hasText("Back to map"))
+        composeRule.onNodeWithText("Back to map").assertIsDisplayed()
     }
 
     private companion object {
